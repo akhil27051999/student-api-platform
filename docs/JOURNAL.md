@@ -21,6 +21,8 @@
 - `main` had no branch protection; merge commits, rebase and squash were all allowed.
 - Decided the scope: complete the one2n SRE Bootcamp exercises 1–11 as specified (Part A), then add extras (Part B). Rewrote `ROADMAP.md` and `evidence/README.md` to match.
 - Found the clashes between one2n and the agreed practices (self-hosted runner on a public repo; CI tag-bump commit vs the PR-only ruleset). Each one needs an ADR.
+- Ran Phase 0 setup: v1 renamed to `sre-bootcamp-v1` and archived; fresh `student-api-platform` created; squash-only merges; ruleset `protect-main` (PR required, no force-push, no deletion). Verified with `gh api`.
+- First PR (#1) squash-merged: roadmap aligned with one2n.
 
 **Learned**
 - None recorded.
