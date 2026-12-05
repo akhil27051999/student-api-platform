@@ -17,9 +17,9 @@ Status key: ⬜ not captured · ✅ captured (linked)
 ## v1 baseline (the "before")
 | # | Proves | Type | File |
 |---|---|---|---|
-| ⬜ | v1 image size and HIGH/CRITICAL CVE count | text | `v1-baseline/01-image.md` |
-| ⬜ | v1 container runs as root (`id`) | text | `v1-baseline/02-root.md` |
-| ⬜ | v1 runtime image contains pytest (`pip list`) | text | `v1-baseline/03-runtime-deps.md` |
+| ✅ | v1 image size and HIGH/CRITICAL CVE count | text | [`v1-baseline/01-image.md`](v1-baseline/01-image.md) |
+| ✅ | v1 container runs as root (`id`) | text | [`v1-baseline/02-root.md`](v1-baseline/02-root.md) |
+| ✅ | v1 runtime image contains pytest (`pip list`) | text | [`v1-baseline/03-runtime-deps.md`](v1-baseline/03-runtime-deps.md) |
 
 ---
 
