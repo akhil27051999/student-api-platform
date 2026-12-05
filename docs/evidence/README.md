@@ -7,7 +7,7 @@ Proof that the system works as documented. Each item is captured from the runnin
 2. **One claim per item.** The table says what each item proves.
 3. **Make it verifiable.** Include the command line with text output; keep the URL bar or time range visible in screenshots.
 4. **Redact secrets** (tokens, webhook URLs, Vault keys, passwords) before committing.
-5. **Naming:** `docs/evidence/<phase>/<NN>-<what-it-proves>.png|.md`, lowercase with hyphens.
+5. **Naming:** `docs/evidence/<ex01…ex11 | b1…b8>/<NN>-<what-it-proves>.png|.md`, lowercase with hyphens.
 6. **Size:** crop to the relevant panel; keep each image under ~500 KB.
 
 Status key: ⬜ not captured · ✅ captured (linked)
@@ -21,70 +21,125 @@ Status key: ⬜ not captured · ✅ captured (linked)
 | ⬜ | v1 container runs as root (`id`) | text | `v1-baseline/02-root.md` |
 | ⬜ | v1 runtime image contains pytest (`pip list`) | text | `v1-baseline/03-runtime-deps.md` |
 
-## Phase 1: App and container
+---
+
+# Part A: one2n SRE Bootcamp
+
+## Ex 1: REST API
 | # | Proves | Type | File |
 |---|---|---|---|
-| ⬜ | Test run (incl. negative tests) | text | `phase1/01-tests.md` |
-| ⬜ | CRUD end to end with correct status codes (curl transcript) | text | `phase1/02-api-crud.md` |
-| ⬜ | Image size + CVEs vs v1 | text | `phase1/03-image-vs-v1.md` |
-| ⬜ | Runs as non-root; no dev deps in runtime | text | `phase1/04-non-root-deps.md` |
-| ⬜ | `/healthz` 200 and `/readyz` 503 with DB stopped | text | `phase1/05-health.md` |
-| ⬜ | JSON log line with request ID | text | `phase1/06-json-log.md` |
-| ⬜ | Compose stack healthy (`docker compose ps`) | text | `phase1/07-compose.md` |
+| ⬜ | Test run (incl. negative tests) | text | `ex01/01-tests.md` |
+| ⬜ | CRUD on `/api/v1/students` with correct status codes (curl) | text | `ex01/02-api-crud.md` |
+| ⬜ | `/api/v1/healthcheck` returns 200 | text | `ex01/03-healthcheck.md` |
 
-## Phase 2: CI
+## Ex 2: Container
 | # | Proves | Type | File |
 |---|---|---|---|
-| ⬜ | Tests against a Postgres service container | screenshot | `phase2/01-ci-postgres.png` |
-| ⬜ | **Trivy blocked a vulnerable image** + the fix run | screenshot | `phase2/02-trivy-blocked.png` |
-| ⬜ | `cosign verify` on the pushed image | text | `phase2/03-cosign.md` |
-| ⬜ | Tag bump arrives as a PR | screenshot | `phase2/04-tag-bump-pr.png` |
-| ⬜ | Pipeline duration | text | `phase2/05-duration.md` |
+| ⬜ | Image size and `id` vs v1; no dev deps in runtime | text | `ex02/01-image-vs-v1.md` |
+| ⬜ | hadolint clean | text | `ex02/02-hadolint.md` |
 
-## Phase 3: Local Kubernetes
+## Ex 3: One-click local setup
 | # | Proves | Type | File |
 |---|---|---|---|
-| ⬜ | Pod spec: probes, limits, securityContext, QoS class | text | `phase3/01-pod-spec.md` |
-| ⬜ | **HPA scaling under k6 load** (replicas vs RPS) | screenshot | `phase3/02-hpa.png` |
-| ⬜ | NetworkPolicy blocks a disallowed connection | text | `phase3/03-netpol.md` |
-| ⬜ | PDB blocks an eviction | text | `phase3/04-pdb.md` |
-| ⬜ | Ingress serving the API | text | `phase3/05-ingress.md` |
+| ⬜ | Fresh clone → one `make` command → API answers | text | `ex03/01-one-click.md` |
 
-## Phase 4: GitOps
+## Ex 4: CI
 | # | Proves | Type | File |
 |---|---|---|---|
-| ⬜ | ArgoCD apps Synced + Healthy | screenshot | `phase4/01-argocd.png` |
-| ⬜ | Tag-bump PR → sync → new pods on the new image | text | `phase4/02-release-flow.md` |
-| ⬜ | **Rollback by revert**, timed | text | `phase4/03-rollback.md` |
-| ⬜ | PreSync migration Job ran before new pods | text | `phase4/04-presync.md` |
+| ⬜ | Green run on the self-hosted runner | screenshot | `ex04/01-ci-run.png` |
+| ⬜ | Semver image in the registry | screenshot | `ex04/02-registry.png` |
 
-## Phase 5: Observability + SLOs
+## Ex 5: Bare metal (Vagrant)
 | # | Proves | Type | File |
 |---|---|---|---|
-| ⬜ | SLO dashboard with error budget remaining | screenshot | `phase5/01-slo-dashboard.png` |
-| ⬜ | **Burn-rate alert fired on a real injected fault** | screenshot | `phase5/02-burn-rate-alert.png` |
-| ⬜ | Logs queryable by JSON field in Loki | screenshot | `phase5/03-loki.png` |
-| ⬜ | Dashboards provisioned from Git | text | `phase5/04-dashboards-as-code.md` |
+| ⬜ | Postman run, every endpoint 200 on :8080 | text | `ex05/01-postman.md` |
+| ⬜ | Nginx log showing both API upstreams | text | `ex05/02-nginx-lb.md` |
 
-## Phase 6: Security
+## Ex 6: Kubernetes cluster
 | # | Proves | Type | File |
 |---|---|---|---|
-| ⬜ | **Privileged pod rejected by Kyverno** | text | `phase6/01-privileged-rejected.md` |
-| ⬜ | Unsigned image rejected | text | `phase6/02-unsigned-rejected.md` |
-| ⬜ | ESO uses Vault Kubernetes auth | text | `phase6/03-vault-k8s-auth.md` |
+| ⬜ | 3 nodes with `type=` labels | text | `ex06/01-nodes.md` |
 
-## Phase 7: Break it
-Evidence lives inside each experiment and postmortem; images go in `phase7/<experiment-slug>/`.
-
-## Phase 8: Backup and restore
+## Ex 7: Kubernetes manifests
 | # | Proves | Type | File |
 |---|---|---|---|
-| ⬜ | **Timed restore drill** (timestamps, row counts) | text | `phase8/01-restore-drill.md` |
+| ⬜ | Pods on the expected nodes; init container ran migrations | text | `ex07/01-placement.md` |
+| ⬜ | ExternalSecret Ready via Vault Kubernetes auth | text | `ex07/02-eso-vault.md` |
+| ⬜ | Postman run against the cluster, all 200 | text | `ex07/03-postman.md` |
 
-## Phase 9: Cloud + cost
+## Ex 8: Helm
 | # | Proves | Type | File |
 |---|---|---|---|
-| ⬜ | `destroy` → `apply` → serving, timed | text | `phase9/01-rebuild.md` |
-| ⬜ | State locking works | text | `phase9/02-state-lock.md` |
-| ⬜ | Budget alert configured | screenshot | `phase9/03-budget.png` |
-| ⬜ | OpenCost before/after rightsizing | screenshot | `phase9/04-opencost.png` |
+| ⬜ | `helm list -A`; Postman all 200 | text | `ex08/01-helm.md` |
+
+## Ex 9: ArgoCD
+| # | Proves | Type | File |
+|---|---|---|---|
+| ⬜ | Apps Synced + Healthy | screenshot | `ex09/01-argocd.png` |
+| ⬜ | Merge → CI → tag bump → sync → new pods (timestamps) | text | `ex09/02-release-flow.md` |
+
+## Ex 10: Observability stack
+| # | Proves | Type | File |
+|---|---|---|---|
+| ⬜ | Prometheus targets all UP | screenshot | `ex10/01-targets.png` |
+| ⬜ | App logs (only app logs) in Loki | screenshot | `ex10/02-loki.png` |
+
+## Ex 11: Dashboards and alerts
+| # | Proves | Type | File |
+|---|---|---|---|
+| ⬜ | The five dashboards | screenshot | `ex11/01-dashboards.png` |
+| ⬜ | **Slack message from a real fired alert** | screenshot | `ex11/02-slack-alert.png` |
+
+---
+
+# Part B: beyond the bootcamp
+
+## B1: CI supply chain
+| # | Proves | Type | File |
+|---|---|---|---|
+| ⬜ | Tests against a Postgres service container | screenshot | `b1/01-ci-postgres.png` |
+| ⬜ | **Trivy blocked a vulnerable image** + the fix run | screenshot | `b1/02-trivy-blocked.png` |
+| ⬜ | `cosign verify` on the pushed image | text | `b1/03-cosign.md` |
+
+## B2: Kubernetes hardening
+| # | Proves | Type | File |
+|---|---|---|---|
+| ⬜ | Pod spec: probes, limits, securityContext, QoS class | text | `b2/01-pod-spec.md` |
+| ⬜ | `/readyz` 503 with the DB down while `/healthz` stays 200 | text | `b2/02-health.md` |
+| ⬜ | **HPA scaling under k6 load** (replicas vs RPS) | screenshot | `b2/03-hpa.png` |
+| ⬜ | NetworkPolicy blocks a disallowed connection | text | `b2/04-netpol.md` |
+| ⬜ | PDB blocks an eviction | text | `b2/05-pdb.md` |
+
+## B3: GitOps, advanced
+| # | Proves | Type | File |
+|---|---|---|---|
+| ⬜ | **Rollback by revert**, timed | text | `b3/01-rollback.md` |
+| ⬜ | PreSync migration Job ran before new pods | text | `b3/02-presync.md` |
+
+## B4: SLOs
+| # | Proves | Type | File |
+|---|---|---|---|
+| ⬜ | SLO dashboard with error budget remaining | screenshot | `b4/01-slo-dashboard.png` |
+| ⬜ | **Burn-rate alert fired on a real injected fault** | screenshot | `b4/02-burn-rate-alert.png` |
+
+## B5: Security policy
+| # | Proves | Type | File |
+|---|---|---|---|
+| ⬜ | **Privileged pod rejected by Kyverno** | text | `b5/01-privileged-rejected.md` |
+| ⬜ | Unsigned image rejected | text | `b5/02-unsigned-rejected.md` |
+
+## B6: Break it
+Evidence lives inside each experiment and postmortem; images go in `b6/<experiment-slug>/`.
+
+## B7: Backup and restore
+| # | Proves | Type | File |
+|---|---|---|---|
+| ⬜ | **Timed restore drill** (timestamps, row counts) | text | `b7/01-restore-drill.md` |
+
+## B8: Cloud + cost
+| # | Proves | Type | File |
+|---|---|---|---|
+| ⬜ | `destroy` → `apply` → serving, timed | text | `b8/01-rebuild.md` |
+| ⬜ | State locking works | text | `b8/02-state-lock.md` |
+| ⬜ | Budget alert configured | screenshot | `b8/03-budget.png` |
+| ⬜ | OpenCost before/after rightsizing | screenshot | `b8/04-opencost.png` |

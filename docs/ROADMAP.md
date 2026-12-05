@@ -1,147 +1,207 @@
 # Roadmap
 
-`student-api-platform` is a from-scratch rebuild of [v1](https://github.com/akhil27051999/Zero-to-Prod-on-AWS-a-GitOps-delivered-REST-API-on-EKS). v1 got the tools running. v2 rebuilds the same system to the standard expected of a system that is operated in production, one phase at a time.
+`student-api-platform` is a from-scratch rebuild of v1 (`sre-bootcamp-v1`, archived).
 
-**What "done" means:** every phase ends with a **proof** (real command output, a graph, or a written document) committed under `docs/evidence/`. A phase isn't done until its proof is in place.
+It is built in two parts:
+- **Part A** completes the [one2n SRE Bootcamp](https://one2n.io/sre-bootcamp) exactly as specified, exercises 1–11.
+- **Part B** adds what a production system needs beyond the bootcamp: supply-chain checks, Kubernetes hardening, SLOs, policy, failure testing, backup/restore and cloud.
 
-**Rule:** every line is typed in this repo, when it's committed. No copying from v1.
+**What "done" means:** each exercise or phase ends with a **proof** (real command output, a graph, or a written document) committed under `docs/evidence/`. Nothing is done until its proof is in place.
+
+**Rules**
+- Every line is typed in this repo when it's committed. Nothing is copied from v1.
+- Every change goes in through a short-lived branch, then a PR, then a squash merge. Each one2n exercise ends with a git tag (`ex01` … `ex11`), so a reviewer can check out any exercise exactly as it was submitted.
 
 Status key: ⬜ not started · 🟨 in progress · ✅ done (proof linked)
 
 ---
 
-## Phase 0: Repo setup and v1 baseline (½ day)
-- ⬜ GitHub repo, README stating what this is and linking v1, `.gitignore`.
-- ⬜ Repo settings: squash merge only; branch protection on `main` (PR required, CI must pass once CI exists).
-- ⬜ Capture v1's "before" numbers: image size, HIGH/CRITICAL CVE count, `id` inside the container (root), a `kubectl describe pod` excerpt showing no probes, limits or securityContext.
+## Phase 0: Repo setup and v1 baseline
+- ✅ v1 renamed to `sre-bootcamp-v1` and archived; v2 in a fresh, empty `student-api-platform` repo (2026-12-06).
+- ✅ Squash merge only; head branches deleted on merge; ruleset `protect-main` on `main` (PR required, no force-push, no deletion). CI checks become required in Ex 4.
+- ⬜ v1 "before" numbers: image size, HIGH/CRITICAL CVE count, `id` inside the container, `pip list` in the runtime image.
 
-**Proof:** `docs/evidence/v1-baseline/`.
-
----
-
-## Phase 1: App and container (wk 1–2)
-**App**
-- ⬜ Flask app factory, SQLAlchemy model, Alembic migrations (committed!), CRUD on `/students`.
-- ⬜ Input validation and proper status codes (400/404/409, not 500 on bad input).
-- ⬜ Tests with pytest, including negative tests (one violation per test).
-- ⬜ `/healthz` (process alive, no DB), `/readyz` (DB reachable), `/metrics` (Prometheus).
-- ⬜ Structured JSON logs to stdout, with a request ID.
-- ⬜ Config from environment variables only; no secrets with default values in code.
-- ⬜ Dependencies: `requirements.in` / `requirements-dev.in` → locked with pip-tools.
-
-**Container**
-- ⬜ Multi-stage Dockerfile; runtime stage contains only runtime deps.
-- ⬜ Non-root user with a fixed UID/GID; ownership set with `COPY --chown`.
-- ⬜ `.dockerignore`; copy only what the app needs.
-- ⬜ Base-image decision (alpine vs slim) → ADR-0001 with measurements.
-- ⬜ Docker Compose: app + Postgres (healthcheck) + nginx; migrations run as a one-off step, not at app start.
-
-**Proof:** before/after vs v1 (image size, CVEs, UID); `/healthz` 200 and `/readyz` 503 with the DB stopped; a JSON log line; test run output.
-**Read:** Flask "Application Factories"; Docker "Building best practices"; pip-tools README.
-**Interview Qs:** Why non-root? What's in your image? Liveness vs readiness: which one checks the DB? Why JSON logs?
+**Proof:** `docs/evidence/v1-baseline/`, plus `gh api` output for the ruleset.
 
 ---
 
-## Phase 2: CI (wk 3)
-- ⬜ GitHub-hosted runners.
-- ⬜ Lint (ruff) → tests against a **Postgres service container** → build → Trivy scan (fail on HIGH/CRITICAL) → SBOM → push → cosign sign.
-- ⬜ Image tagged with the full commit SHA. Every running image maps to a commit.
-- ⬜ PRs run lint/test/build/scan only. Pushes to `main` publish and open a **PR that bumps the image tag** in the deploy config.
-- ⬜ `.trivyignore` entries need a written justification.
+# Part A: one2n SRE Bootcamp
 
-**Proof:** pipeline duration; **a run where Trivy blocked a vulnerable image**, plus the fix; `cosign verify` output; a tag-bump PR.
-**Read:** GitHub "Creating PostgreSQL service containers"; Trivy "Container image scanning"; Sigstore cosign quickstart.
-**Interview Qs:** Do your tests match prod? How do you secure the supply chain? How do you know which commit is running?
+**Built right from day one.** These cost nothing extra and don't change any one2n requirement:
+- Non-root container user
+- Alembic migrations committed to Git
+- Dependencies locked with pip-tools
+- No `latest` tag
+- No secrets with default values in code
+
+## Ex 1: Simple REST API
+- ⬜ Flask app (app factory) with Student CRUD: add, list all, get by ID, update, delete.
+- ⬜ Versioned routes: `/api/v1/students`. Correct HTTP verbs and status codes (400/404, not 500 on bad input).
+- ⬜ `/api/v1/healthcheck` endpoint.
+- ⬜ Schema migrations (Alembic) create the `students` table.
+- ⬜ Config from environment variables only (`.env` locally, never committed).
+- ⬜ Meaningful logs with proper levels.
+- ⬜ Unit tests for every endpoint (pytest), including negative tests.
+- ⬜ OpenAPI spec committed (`openapi.yaml`).
+- ⬜ Postman collection committed (needed from Ex 5).
+- ⬜ `Makefile` builds, tests and runs locally. README: purpose and local setup.
+
+**Proof:** test run output; curl transcript of CRUD with status codes; healthcheck 200.
+
+## Ex 2: Containerise
+- ⬜ Multi-stage Dockerfile: build stage, then a slim runtime stage (no pytest in runtime).
+- ⬜ Env vars injected at runtime (`docker run --env-file`), not baked into the image.
+- ⬜ Image tagged with semver (`1.0.0`), never `latest`.
+- ⬜ Small image, `.dockerignore`, passes `hadolint`.
+- ⬜ Make targets for build and run; README updated.
+- ⬜ Base-image choice (alpine vs slim) → ADR-0001 with measured sizes.
+
+**Proof:** image size + `id` output vs v1; hadolint clean.
+
+## Ex 3: One-click local dev setup
+- ⬜ `docker-compose.yml`: API + Postgres (with healthcheck).
+- ⬜ Bash script with functions that install prerequisites (`docker`, `make`, …).
+- ⬜ Make targets: start DB → run migrations → build image → run API. `make run` starts the DB and runs migrations first.
+- ⬜ Good to have: skip if the DB is already up or migrations are already applied.
+- ⬜ README: prerequisites and target order.
+
+**Proof:** fresh clone → one `make` command → API answers (transcript).
+
+## Ex 4: CI pipeline
+- ⬜ GitHub Actions: build → test → lint → docker login → build + push (Docker Hub or GHCR). Each step calls a `make` target.
+- ⬜ Runs on a **self-hosted runner** on this laptop.
+- ⬜ Triggers only on changes under the app's code paths, plus `workflow_dispatch`.
+- ⬜ CI checks added as required status checks on `main`.
+- ⚠️ **Decision → ADR:** the repo is public. GitHub warns against self-hosted runners on public repos, because a fork PR can run code on your machine. Pick a mitigation and record it in an ADR: require approval for outside-contributor workflow runs, or don't run on fork PRs, or something else.
+
+**Proof:** a green run on the self-hosted runner; the image in the registry with its semver tag.
+
+## Ex 5: Deploy on bare metal (Vagrant)
+- ⬜ Vagrantfile (UTM on Apple Silicon); treat the box as production.
+- ⬜ Bash script with functions installs the box's dependencies.
+- ⬜ docker-compose + Makefile deploy **2 API containers + 1 Postgres + 1 Nginx** that load-balances them.
+- ⬜ API reachable on port 8080. Nginx config and deploy config committed.
+
+**Proof:** Postman run, every endpoint 200; Nginx log showing both upstreams serving.
+
+## Ex 6: Kubernetes cluster
+- ⬜ 3-node Minikube cluster, treated as production.
+- ⬜ Node labels: `type=application`, `type=database`, `type=dependent_services`.
+- ⬜ Record the driver and CNI choice in an ADR. Part B needs an enforcing CNI (Calico or Cilium); choosing it now avoids rebuilding the cluster later.
+
+**Proof:** `kubectl get nodes --show-labels`.
+
+## Ex 7: Deploy to Kubernetes (plain manifests)
+- ⬜ One manifest file per component (`application.yml`, `database.yml`, …) in a clear directory layout.
+- ⬜ App + DB in the `student-api` namespace; others in their own namespaces, pinned to the right node.
+- ⬜ DB migrations run as an **init container** before the app starts.
+- ⬜ ConfigMap for env vars; DB credentials via **External Secrets Operator** backed by **Vault** running in the cluster.
+- ⬜ Use Vault's **Kubernetes auth** for ESO, not a static token (v1 used a token). It's one extra step now; doing it later means redoing the whole secrets setup.
+- ⬜ API exposed through a Service. README: how to deploy.
+
+**Proof:** Postman run against the cluster, all 200; `kubectl get externalsecret` Ready; pods on the expected nodes.
+
+## Ex 8: Helm charts
+- ⬜ Own chart for the API; community charts for Postgres and Vault, vendored under `helm/`.
+- ⬜ The whole stack runs from Helm; the Ex 7 manifests are no longer used.
+- ⬜ README: how to deploy with Helm.
+
+**Proof:** `helm list -A`; Postman run all 200.
+
+## Ex 9: One-click deploys with ArgoCD
+- ⬜ ArgoCD in the `argocd` namespace on the `dependent_services` node.
+- ⬜ Applications and repo secrets created declaratively (manifests in Git), not by clicking in the UI.
+- ⬜ ArgoCD treats the Helm charts and values files as the source of truth; auto-sync on.
+- ⬜ CI job on the self-hosted runner updates the image tag in `values.yaml` and commits it.
+- ⚠️ **Decision → ADR:** the ruleset on `main` blocks direct pushes, including CI's tag-bump commit. Choose one and write down why:
+  - (a) the job opens a PR that auto-merges once checks pass (keeps the PR trail; recommended), or
+  - (b) a ruleset bypass for the Actions bot.
+- ⚠️ The tag-bump job must not run on `pull_request` events.
+
+**Proof:** merge a change → CI → tag bump → ArgoCD sync → new pods on the new image (timestamps).
+
+## Ex 10: Observability stack
+- ⬜ Prometheus, Loki, Grafana in the `observability` namespace on the `dependent_services` node.
+- ⬜ Promtail ships **only application logs** to Loki.
+- ⬜ Postgres exporter; Blackbox exporter for internal endpoints (API, ArgoCD, Vault).
+- ⬜ kube-state-metrics and node metrics scraped.
+- ⬜ Grafana data sources: Prometheus and Loki. Charts and configs in Git. README updated.
+
+**Proof:** Prometheus targets page all UP; app logs in Grafana Explore.
+
+## Ex 11: Dashboards and alerts
+- ⬜ Dashboards: DB, application error logs, node, kube-state, Blackbox (uptime, latency).
+- ⬜ Alerts:
+  - Disk and CPU above a threshold
+  - Error-rate spike over the last 10 minutes
+  - p90/p95/p99 latency above thresholds
+  - Request count above a threshold
+  - DB, Vault and ArgoCD restarts
+- ⬜ Alerts post a descriptive message to Slack. Thresholds are written down with the reason for each one.
+- ⬜ Dashboards and alert rules stored in Git.
+
+**Proof:** a Slack message from a real fired alert (inject the fault, capture the timestamps).
+
+**Part A complete → tag `one2n-complete`.**
 
 ---
 
-## Phase 3: Local Kubernetes (wk 4–5)
-- ⬜ kind or Minikube with an **enforcing CNI** (Calico/Cilium). Write down which one and why.
-- ⬜ Helm chart for the app: probes wired to `/healthz` and `/readyz`, requests/limits, securityContext (`runAsNonRoot`, `readOnlyRootFilesystem`, `allowPrivilegeEscalation: false`, drop ALL).
-- ⬜ Postgres as a **StatefulSet** with a PVC (or an upstream chart; ADR either way).
-- ⬜ Migrations as a Kubernetes Job, not run inside app startup.
-- ⬜ HPA (metrics-server), PDB, NetworkPolicy (default-deny + explicit allows), Ingress.
+# Part B: beyond the bootcamp
+
+## B1: CI supply chain
+- ⬜ Tests run against a **Postgres service container**, not SQLite.
+- ⬜ Trivy scan fails the build on HIGH/CRITICAL; each `.trivyignore` entry needs a written reason.
+- ⬜ SBOM; cosign signing; the image also carries its commit SHA, so every running image maps to a commit.
+
+**Proof:** **a run where Trivy blocked a vulnerable image**, plus the fix; `cosign verify` output.
+
+## B2: Kubernetes hardening
+- ⬜ Split `/healthcheck` into liveness (`/healthz`, no DB) and readiness (`/readyz`, DB reachable); probes wired.
+- ⬜ Requests/limits; securityContext (`runAsNonRoot`, `readOnlyRootFilesystem`, `allowPrivilegeEscalation: false`, drop ALL).
+- ⬜ Postgres as a StatefulSet with a PVC (or the community chart's; ADR either way).
+- ⬜ HPA, PDB, NetworkPolicy (default-deny + explicit allows), Ingress + cert-manager TLS.
+- ⬜ Structured JSON logs with a request ID.
 - ⬜ k6 load test; watch the HPA scale.
 
-**Proof:** replicas vs RPS graph under k6; a connection blocked by NetworkPolicy; PDB blocking an eviction; `kubectl describe pod` showing the QoS class.
-**Read:** K8s docs: Probes, Resource Management, Security Context, StatefulSets, HPA walkthrough, Network Policies; k6 docs.
-**Interview Qs:** OOMKilled vs CPU throttling? QoS classes? What does a PDB protect? Why didn't my NetworkPolicy work?
+**Proof:** replicas vs RPS under k6; a connection blocked by NetworkPolicy; PDB blocking an eviction; QoS class in `kubectl describe pod`.
 
----
-
-## Phase 4: GitOps (wk 6)
-- ⬜ ArgoCD app-of-apps; prod runs a pinned image tag that a PR bumps.
-- ⬜ Sync waves: namespace/secrets → DB → migration Job (`PreSync`) → app.
+## B3: GitOps, advanced
+- ⬜ App-of-apps; sync waves; migrations move from the init container to a `PreSync` Job (ADR: why).
 - ⬜ **Rollback by reverting one commit**, timed.
-- ⬜ cert-manager (self-signed / local CA) for Ingress TLS.
 
-**Proof:** revert commit + `argocd app history` + rollback time.
-**Read:** ArgoCD "App of Apps", "Sync Phases and Waves", "Resource Hooks"; cert-manager docs.
-**Interview Qs:** How do you roll back? Where do migrations run, and what if one fails halfway? Push vs pull CD?
-
----
-
-## Phase 5: Observability and SLOs (wk 7–8)
-- ⬜ kube-prometheus-stack, Loki + Alloy (or Promtail), Grafana. All config in Git, dashboards as code.
-- ⬜ One availability SLI and one latency SLI; SLO targets based on measured data; 30-day window.
-- ⬜ Recording rules; **multi-window, multi-burn-rate alerts** → Slack, each with a `runbook_url`.
-- ⬜ *Optional:* a second service plus OpenTelemetry + Tempo, so traces cross more than one hop.
+## B4: SLOs
+- ⬜ One availability SLI and one latency SLI; targets based on Ex 11 data; 30-day window.
+- ⬜ Recording rules; multi-window, multi-burn-rate alerts that replace the static thresholds; each alert has a `runbook_url`.
 
 **Proof:** SLO dashboard; **a burn-rate alert that fired on a real injected fault**.
-**Read:** SRE Workbook "Implementing SLOs", "Alerting on SLOs"; Prometheus "Recording rules".
-**Interview Qs:** SLI vs SLO vs SLA? Error budget policy? Why multi-window alerts?
 
----
-
-## Phase 6: Security (wk 9)
-- ⬜ Vault with **Kubernetes auth** for ESO from day one (no static token).
-- ⬜ Kyverno: disallow privileged, require non-root, require limits, **verify cosign signatures**.
+## B5: Security policy
+- ⬜ Kyverno: disallow privileged pods, require non-root, require limits, verify cosign signatures.
 - ⬜ RBAC review: who can read Secrets.
 
 **Proof:** a privileged pod rejected; an unsigned image rejected.
-**Read:** Vault "Kubernetes auth method"; ESO Vault provider; Kyverno "Verify Images".
-**Interview Qs:** How does a pod get a secret without a static key? What stops a privileged pod?
 
----
-
-## Phase 7: Break it. **The most valuable phase.** (wk 10–11)
+## B6: Break it (most valuable phase)
 For each fault: steady state → hypothesis → inject → observe → recover → postmortem.
+- ⬜ Kill the Postgres pod
+- ⬜ OOM the API
+- ⬜ Bad release (Argo Rollouts canary + auto rollback)
+- ⬜ Drain a node
+- ⬜ Break DNS or expire a cert
 
-| # | Fault | What it tests |
-|---|---|---|
-| ⬜ 1 | Kill the Postgres pod | readiness, reconnects, alerting, PVC |
-| ⬜ 2 | OOM the API | limits, restarts, alerting |
-| ⬜ 3 | Bad release (500s on one route) | Argo Rollouts canary + auto rollback |
-| ⬜ 4 | Drain a node | PDB, scheduling |
-| ⬜ 5 | Break DNS or let a cert expire | dependency-failure diagnosis |
-
-**Proof:** 5 experiments + postmortems, each with real timestamps and an implemented action item.
-**Read:** Principles of Chaos Engineering; SRE Book "Postmortem Culture"; Argo Rollouts "Canary", "Analysis".
-
----
-
-## Phase 8: Backup and restore (wk 12)
-- ⬜ `pg_dump` CronJob → MinIO (S3 in phase 9); Velero for namespace + PVC.
+## B7: Backup and restore
+- ⬜ `pg_dump` CronJob → MinIO; Velero for namespace + PVC.
 - ⬜ **Timed restore drill** into a fresh namespace; RPO and RTO written down.
 
-**Proof:** drill log with timestamps and row counts.
-**Read:** Postgres "Backup and Restore"; Velero docs.
+## B8: Cloud, IaC and cost
+⚠️ Create an AWS Budget alert before the first `apply`; run `terraform destroy` after each session.
+- ⬜ Terraform remote state with locking; modules; `envs/dev` + `envs/prod`; EKS + RDS; IRSA or Pod Identity; ESO → AWS Secrets Manager.
+- ⬜ ArgoCD re-pointed at EKS with only values changes; OpenCost rightsizing.
 
----
-
-## Phase 9: Cloud, IaC and cost (wk 13–14)
-⚠️ Create an AWS Budget alert before the first `apply`. EKS and NAT bill hourly; `terraform destroy` after each session.
-
-- ⬜ Remote state (S3 with locking), modules (`network`, `eks`, `rds`), `envs/dev` and `envs/prod`.
-- ⬜ EKS + RDS; IRSA or Pod Identity; ESO → AWS Secrets Manager; external-dns + Let's Encrypt.
-- ⬜ ArgoCD re-pointed at EKS; manifests from phases 3–8 need only values changes.
-- ⬜ OpenCost; rightsize based on observed usage.
-
-**Proof:** `destroy` → `apply` → serving, timed; cost before/after rightsizing; budget alert.
-**Why last:** everything before this phase is portable and free. Cloud is done once, with proven manifests.
+**Proof:** `destroy` → `apply` → serving, timed; cost before/after rightsizing.
 
 ---
 
 ## Deliberately left out
 - **Kustomize alongside Helm:** pick one and be able to explain the trade-off.
-- **A Go service for the resume:** only add a language you can defend under questioning.
+- **A second language for the resume:** only add a language you can defend under questioning.
