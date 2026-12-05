@@ -1,0 +1,16 @@
+# Architecture Decision Records
+
+One decision per file: `NNNN-short-slug.md`, created from [../templates/adr.md](../templates/adr.md). Write it when you make the decision.
+
+| ADR | Decision | Status | Date |
+|---|---|---|---|
+| | | | |
+
+Decisions coming up in the roadmap:
+- Base image: alpine vs slim (phase 1)
+- Migrations: where and when they run (phase 1/3/4)
+- Local cluster and CNI: kind vs Minikube, Calico vs Cilium (phase 3)
+- Postgres: own StatefulSet vs upstream chart (phase 3)
+- Packaging: Helm vs Kustomize (phase 3)
+- Image tag promotion via PR (phase 2/4)
+- Secrets: Vault + ESO vs Sealed Secrets / SOPS (phase 6)
