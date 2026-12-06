@@ -15,7 +15,7 @@ packaging==26.4
 pluggy==1.7.0
 prometheus_client==0.26.0
 prometheus_flask_exporter==0.23.2
-psycopg2-binary==2.9.13
+psycopg[binary]==3.3.9
 Pygments==2.21.0
 pytest==9.2.0
 pytest-dotenv==0.5.2
