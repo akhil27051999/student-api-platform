@@ -4,10 +4,9 @@ One decision per file: `NNNN-short-slug.md`, created from [../templates/adr.md](
 
 | ADR | Decision | Status | Date |
 |---|---|---|---|
-| | | | |
+| [0001](0001-alpine-base-image.md) | python:3.14-alpine as runtime base image | Accepted | 2026-12-06 |
 
 Decisions coming up in the roadmap:
-- Base image: alpine vs slim (phase 1)
 - Migrations: where and when they run (phase 1/3/4)
 - Local cluster and CNI: kind vs Minikube, Calico vs Cilium (phase 3)
 - Postgres: own StatefulSet vs upstream chart (phase 3)
