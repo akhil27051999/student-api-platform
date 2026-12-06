@@ -43,6 +43,24 @@ make help                 # all targets
 - A local Homebrew Postgres on 5432 takes precedence over the container: `brew services stop postgresql@18`.
 - `POSTGRES_*` values only apply when the container is first created. After changing them, run `make db-down` (deletes data), then `make run`.
 
+## Run in Docker
+The image is a multi-stage build on `python:3.14-alpine`. It runs gunicorn as non-root UID 10001 and contains only runtime dependencies (no pytest, no pip in the app venv).
+
+```bash
+make docker-run      # builds student-api:1.0.0, starts Postgres, runs migrations from the image, starts the API on :5001
+make docker-stop     # removes the API container
+```
+
+| Step | What happens |
+|---|---|
+| `docker-build` | `docker build -t student-api:$(VERSION) .`, a semver tag set once in the Makefile; `latest` is never used |
+| `docker-migrate` | Runs `flask db upgrade` in a throwaway container from the same image |
+| `docker-run` | Starts the API on network `student-network`, so it reaches Postgres by container name |
+
+Config is injected at runtime with `--env-file .env`; nothing is baked into the image. `POSTGRES_HOST` is overridden to the Postgres container name, because `localhost` inside a container is the container itself.
+
+`make run` (local) and `make docker-run` both use port 5001, so stop one before starting the other.
+
 ## Documentation
 - [docs/ROADMAP.md](docs/ROADMAP.md): phases, required proof for each, status
 - [docs/STRUCTURE.md](docs/STRUCTURE.md): how the docs are organized
