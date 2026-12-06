@@ -59,13 +59,13 @@ Status key: ⬜ not started · 🟨 in progress · ✅ done (proof linked)
 **Proof:** image size + `id` output vs v1; hadolint clean. → [evidence/ex02/](evidence/ex02/)
 
 ## Ex 3: One-click local dev setup
-- ⬜ `docker-compose.yml`: API + Postgres (with healthcheck).
-- ⬜ Bash script with functions that install prerequisites (`docker`, `make`, …).
-- ⬜ Make targets: start DB → run migrations → build image → run API. `make run` starts the DB and runs migrations first.
-- ⬜ Good to have: skip if the DB is already up or migrations are already applied.
-- ⬜ README: prerequisites and target order.
+- ✅ `docker-compose.yml`: API + Postgres (with healthcheck).
+- ✅ Bash script with functions that install prerequisites (`docker`, `make`, …).
+- ✅ Make targets: start DB → run migrations → build image → run API. `make run` starts the DB and runs migrations first.
+- ✅ Good to have: skip if the DB is already up or migrations are already applied.
+- ✅ README: prerequisites and target order.
 
-**Proof:** fresh clone → one `make` command → API answers (transcript).
+**Proof:** fresh clone → one `make` command → API answers (transcript). → [evidence/ex03/](evidence/ex03/)
 
 ## Ex 4: CI pipeline
 - ⬜ GitHub Actions: build → test → lint → docker login → build + push (Docker Hub or GHCR). Each step calls a `make` target.

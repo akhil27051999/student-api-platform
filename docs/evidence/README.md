@@ -42,7 +42,7 @@ Status key: ⬜ not captured · ✅ captured (linked)
 ## Ex 3: One-click local setup
 | # | Proves | Type | File |
 |---|---|---|---|
-| ⬜ | Fresh clone → one `make` command → API answers | text | `ex03/01-one-click.md` |
+| ✅ | Fresh clone → one `make` command → API answers | text | [`ex03/01-one-click.md`](ex03/01-one-click.md) |
 
 ## Ex 4: CI
 | # | Proves | Type | File |
