@@ -4,7 +4,7 @@ A small Student REST API (Flask + PostgreSQL), built as the workload for a hands
 
 This is a **rebuild** of [v1](https://github.com/akhil27051999/sre-bootcamp-v1). v1's Flask app was imported in #3 and reworked to the Ex 1 spec; everything else is rebuilt phase by phase, and each phase must be backed by evidence.
 
-> **Status:** Ex 1 (REST API) complete. Next: Ex 2 (containerise).
+> **Status:** Ex 1–3 complete (REST API, container, one-click local setup). Next: Ex 4 (CI).
 > Plan and progress: [docs/ROADMAP.md](docs/ROADMAP.md) · Evidence: [docs/evidence/](docs/evidence/README.md)
 
 ## API
