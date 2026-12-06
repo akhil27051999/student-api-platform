@@ -47,5 +47,13 @@ def create_app(config_class=None):
     def health():
         app.logger.info("Health check accessed") 
         return jsonify({"status": "ok"}), 200
+
+    @app.errorhandler(404)
+    def not_found(error):
+        return jsonify({"error": "Not found"}), 404
+
+    @app.errorhandler(405)
+    def method_not_allowed(error):
+        return jsonify({"error": "Method not allowed"}), 405
     
     return app

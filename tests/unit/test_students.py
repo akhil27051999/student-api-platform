@@ -72,3 +72,47 @@ def test_delete_student(client):
     res = client.delete("/api/v1/students/1")
     assert res.status_code == 200
     assert res.get_json()["message"] == "Student deleted successfully!"
+
+
+def test_add_student_duplicate_email_returns_409(client):
+    payload = {"name": "A", "domain": "CS", "gpa": 8.0, "email": "dup@example.com"}
+    assert client.post("/api/v1/students", json=payload).status_code == 201
+    res = client.post("/api/v1/students", json=payload)
+    assert res.status_code == 409
+    assert res.get_json()["error"] == "email already exists"
+
+URL = "/api/v1/students"
+VALID = {"name": "A", "domain": "CS", "gpa": 8.0, "email": "a@example.com"}
+
+
+def test_add_student_missing_field_returns_400(client):
+    payload = {k: v for k, v in VALID.items() if k != "email"}
+    res = client.post(URL, json=payload)
+    assert res.status_code == 400
+
+
+def test_add_student_gpa_wrong_type_returns_400(client):
+    res = client.post(URL, json={**VALID, "gpa": "abc"})
+    assert res.status_code == 400
+    assert any("gpa" in d for d in res.get_json()["details"])
+
+
+def test_add_student_gpa_out_of_range_returns_400(client):
+    res = client.post(URL, json={**VALID, "gpa": 11})
+    assert res.status_code == 400
+
+
+def test_add_student_non_json_body_returns_400(client):
+    res = client.post(URL, data="x")
+    assert res.status_code == 400
+
+
+def test_get_unknown_student_returns_json_404(client):
+    res = client.get(f"{URL}/999")
+    assert res.status_code == 404
+    assert res.is_json
+
+
+def test_update_unknown_student_returns_404(client):
+    res = client.put(f"{URL}/999", json={"gpa": 9})
+    assert res.status_code == 404    
