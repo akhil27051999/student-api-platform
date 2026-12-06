@@ -18,15 +18,13 @@ def create_app(config_class=None):
     # Set up the dedicated student logger
     student_logger = setup_logger() 
     
-    # Attach handlers and level to Flask's native logger to ensure all logs write to the same file
+    # Use the stdout handler and level for Flask's own logger
     app.logger.handlers = student_logger.handlers[:] 
     app.logger.setLevel(student_logger.level)  
     app.logger.propagate = False  
 
     # Prometheus metrics — exposes /metrics endpoint
     PrometheusMetrics(app) 
-
-    app.logger.info("Student Management API started successfully.") 
 
     # init db & migrations
     db.init_app(app) 
@@ -40,12 +38,12 @@ def create_app(config_class=None):
     
     @app.route('/') 
     def home():
-        app.logger.info("Home page accessed") 
+        app.logger.debug("Home page accessed") 
         return "Welcome to the Student Management API!"
     
     @app.route('/healthcheck') 
     def health():
-        app.logger.info("Health check accessed") 
+        app.logger.debug("Health check accessed") 
         return jsonify({"status": "ok"}), 200
 
     @app.errorhandler(404)
@@ -55,5 +53,7 @@ def create_app(config_class=None):
     @app.errorhandler(405)
     def method_not_allowed(error):
         return jsonify({"error": "Method not allowed"}), 405
+    
+    app.logger.info("Student Management API started")
     
     return app

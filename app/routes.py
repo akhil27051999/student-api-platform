@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, current_app
 from app.models import db, Student
 from sqlalchemy.exc import IntegrityError
 
@@ -8,9 +8,11 @@ student_bp = Blueprint('student', __name__)
 def add_student():
     data = request.get_json(silent=True)
     if not data or not all(key in data for key in ('name', 'domain', 'gpa', 'email')):
+        current_app.logger.warning("create rejected: missing fields")
         return jsonify({"error": "Missing data"}), 400
     errors = validate_student(data)
     if errors:
+        current_app.logger.warning("create rejected: %s", errors)
         return jsonify({"error": "validation failed", "details": errors}), 400
 
 
@@ -26,8 +28,10 @@ def add_student():
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
+        current_app.logger.warning("create rejected: duplicate email")
         return jsonify({"error": "email already exists"}), 409
     
+    current_app.logger.info("student created id=%s", new_student.id)
     return jsonify({"message": "Student added successfully!", "id": new_student.id}), 201
 
 @student_bp.route('', methods=['GET'])
@@ -62,9 +66,11 @@ def update_student(student_id):
     data = request.get_json(silent=True)
     
     if not data or not any(key in data for key in ('name', 'domain', 'gpa', 'email')):
+        current_app.logger.warning("update rejected id=%s: no fields", student_id)
         return jsonify({"error": "No valid fields provided"}), 400
     errors = validate_student(data, partial=True)
     if errors:
+        current_app.logger.warning("update rejected id=%s: %s", student_id, errors)
         return jsonify({"error": "validation failed", "details": errors}), 400
 
     if 'name' in data:
@@ -80,8 +86,10 @@ def update_student(student_id):
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
+        current_app.logger.warning("update rejected id=%s: duplicate email", student_id)
         return jsonify({"error": "email already exists"}), 409
-    
+
+    current_app.logger.info("student updated id=%s", student_id)
     return jsonify({"message": "Student updated successfully!"}), 200
 
 @student_bp.route('<int:student_id>', methods=['DELETE'])
@@ -91,6 +99,7 @@ def delete_student(student_id):
     db.session.delete(student)
     db.session.commit()
     
+    current_app.logger.info("student deleted id=%s", student_id)
     return jsonify({"message": "Student deleted successfully!"}), 200   
 
 def validate_student(data, partial=False):
