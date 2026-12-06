@@ -11,7 +11,7 @@ on:
       - ".dockerignore"
       - "docker-compose.yaml"
       - "Makefile"
-      - ".github/workflows/ci.yml"
+      - ".github/workflows/ci.yaml"
   workflow_dispatch:
 
 permissions:
