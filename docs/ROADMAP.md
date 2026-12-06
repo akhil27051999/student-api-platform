@@ -49,14 +49,14 @@ Status key: ⬜ not started · 🟨 in progress · ✅ done (proof linked)
 **Proof:** test run output; curl transcript of CRUD with status codes; healthcheck 200. → [evidence/ex01/](evidence/ex01/)
 
 ## Ex 2: Containerise
-- ⬜ Multi-stage Dockerfile: build stage, then a slim runtime stage (no pytest in runtime).
-- ⬜ Env vars injected at runtime (`docker run --env-file`), not baked into the image.
-- ⬜ Image tagged with semver (`1.0.0`), never `latest`.
-- ⬜ Small image, `.dockerignore`, passes `hadolint`.
-- ⬜ Make targets for build and run; README updated.
-- ⬜ Base-image choice (alpine vs slim) → ADR-0001 with measured sizes.
+- ✅ Multi-stage Dockerfile: build stage, then a slim runtime stage (no pytest in runtime).
+- ✅ Env vars injected at runtime (`docker run --env-file`), not baked into the image.
+- ✅ Image tagged with semver (`1.0.0`), never `latest`.
+- ✅ Small image, `.dockerignore`, passes `hadolint`.
+- ✅ Make targets for build and run; README updated.
+- ✅ Base-image choice (alpine vs slim) → [ADR-0001](adr/0001-alpine-base-image.md) with measured sizes.
 
-**Proof:** image size + `id` output vs v1; hadolint clean.
+**Proof:** image size + `id` output vs v1; hadolint clean. → [evidence/ex02/](evidence/ex02/)
 
 ## Ex 3: One-click local dev setup
 - ⬜ `docker-compose.yml`: API + Postgres (with healthcheck).
