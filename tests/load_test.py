@@ -11,11 +11,11 @@ class StudentApiUser(HttpUser):
 
     @task(1)
     def health(self):
-        self.client.get("/health")
+        self.client.get("/healthcheck")
 
     @task(2)
     def get_students(self):
-        self.client.get("/students")
+        self.client.get("/api/v1/students")
 
     @task(1)
     def create_student(self):
@@ -26,7 +26,7 @@ class StudentApiUser(HttpUser):
             "gpa": round(random.uniform(6.0, 10.0), 2),
             "email": f"testuser{student_id}@example.com"
         }
-        response = self.client.post("/students", json=payload)
+        response = self.client.post("/api/v1/students", json=payload)
         if response.status_code == 201:
             # store created ID for subsequent GET/PUT/DELETE
             self.last_student_ids.append(response.json()["id"])
@@ -35,17 +35,17 @@ class StudentApiUser(HttpUser):
     def get_student_by_id(self):
         if self.last_student_ids:
             student_id = random.choice(self.last_student_ids)
-            self.client.get(f"/students/{student_id}")
+            self.client.get(f"/api/v1/students/{student_id}")
 
     @task(1)
     def update_student(self):
         if self.last_student_ids:
             student_id = random.choice(self.last_student_ids)
             payload = {"gpa": round(random.uniform(6.0, 10.0), 2)}
-            self.client.put(f"/students/{student_id}", json=payload)
+            self.client.put(f"/api/v1/students/{student_id}", json=payload)
 
     @task(1)
     def delete_student(self):
         if self.last_student_ids:
             student_id = self.last_student_ids.pop(0)  # remove from list after deletion
-            self.client.delete(f"/students/{student_id}")
+            self.client.delete(f"/api/v1/students/{student_id}")
