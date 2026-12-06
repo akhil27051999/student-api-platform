@@ -1,4 +1,5 @@
-from . import db # db is the database object
+from . import db  # db is the database object
+
 
 class Student(db.Model): # Student is the model for the student
     __tablename__ = 'students' # __tablename__ is the name of the table for the student
