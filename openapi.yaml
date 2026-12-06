@@ -1,0 +1,119 @@
+openapi: 3.0.3
+info:
+  title: Student API
+  version: 1.0.0
+servers:
+  - url: http://localhost:5001
+security: []
+paths:
+  /healthcheck:
+    get:
+      operationId: getHealth
+      summary: Process health
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, properties: { status: { type: string, example: ok } } }
+  /api/v1/students:
+    get:
+      operationId: ListStudents
+      summary: List students
+      responses:
+        "200":
+          description: All students
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Student" } }
+    post:
+      operationId: createStudent
+      summary: Create a student
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StudentInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { id: { type: integer }, message: { type: string } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/v1/students/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      operationId: getStudent
+      summary: Get a student
+      responses:
+        "200":
+          description: The student
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Student" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      operationId: updateStudent
+      summary: Update some or all fields
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StudentUpdate" }
+      responses:
+        "200": { $ref: "#/components/responses/Message" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      operationId: deleteStudent
+      summary: Delete a student
+      responses:
+        "200": { $ref: "#/components/responses/Message" }
+        "404": { $ref: "#/components/responses/NotFound" }
+components:
+  schemas:
+    StudentUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        domain: { type: string, minLength: 1, maxLength: 120 }
+        gpa: { type: number, minimum: 0, maximum: 10 }
+        email: { type: string, format: email, maxLength: 120 }
+    StudentInput:
+      allOf:
+        - $ref: "#/components/schemas/StudentUpdate"
+        - required: [name, domain, gpa, email]
+    Student:
+      allOf:
+        - $ref: "#/components/schemas/StudentInput"
+        - type: object
+          required: [id]
+          properties: { id: { type: integer } }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        details: { type: array, items: { type: string } }
+  responses:
+    Message:
+      description: Success message
+      content:
+        application/json:
+          schema: { type: object, properties: { message: { type: string } } }
+    BadRequest:
+      description: Missing fields, wrong types, GPA out of range, or a non-JSON body
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: No student with this ID
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Conflict:
+      description: Email already exists
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
