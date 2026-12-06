@@ -1,2 +1,5 @@
-# Private Claude instructions: never commit
-CLAUDE.local.md
+venv/
+__pycache__/
+.env
+.env.test
+*.log
