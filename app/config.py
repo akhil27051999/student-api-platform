@@ -1,5 +1,6 @@
 import os
 from dotenv import load_dotenv
+from sqlalchemy.engine import URL
 # This file is used to configure the application settings
 # Load environment variables from a .env file
 load_dotenv()
@@ -14,7 +15,13 @@ class Config:
     POSTGRES_DB = os.getenv('POSTGRES_DB', 'dbname')
     POSTGRES_PORT = os.getenv('POSTGRES_PORT', '5432')
 
-    SQLALCHEMY_DATABASE_URI = f"postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
     SQLALCHEMY_TRACK_MODIFICATIONS = False  # always good to disable
-
+    SQLALCHEMY_DATABASE_URI = URL.create(
+        drivername="postgresql+psycopg",
+        username=POSTGRES_USER,
+        password=POSTGRES_PASSWORD,
+        host=POSTGRES_HOST,
+        database=POSTGRES_DB,
+        port=int(POSTGRES_PORT)
+    )
    
