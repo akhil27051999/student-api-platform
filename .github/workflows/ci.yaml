@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    paths:
+      - "app/**"
+      - "migrations/**"
+      - "tests/**"
+      - "requirements*.txt"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "docker-compose.yaml"
+      - "Makefile"
+      - ".github/workflows/ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  ci:
+    runs-on: [self-hosted, student-api]
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build image
+        run: make build
+
+      - name: Unit tests
+        run: make test
+
+      - name: Lint
+        run: make lint
+
+      - name: Log in to GHCR
+        if: github.ref == 'refs/heads/main'
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: make docker-login
+
+      - name: Push image
+        if: github.ref == 'refs/heads/main'
+        run: make push
+
+      - name: Log out of GHCR
+        if: always() && github.ref == 'refs/heads/main'
+        run: make docker-logout
