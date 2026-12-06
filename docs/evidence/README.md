@@ -36,8 +36,8 @@ Status key: ⬜ not captured · ✅ captured (linked)
 ## Ex 2: Container
 | # | Proves | Type | File |
 |---|---|---|---|
-| ⬜ | Image size and `id` vs v1; no dev deps in runtime | text | `ex02/01-image-vs-v1.md` |
-| ⬜ | hadolint clean | text | `ex02/02-hadolint.md` |
+| ✅ | Image size and `id` vs v1; no dev deps in runtime | text | [`ex02/01-image-vs-v1.md`](ex02/01-image-vs-v1.md) |
+| ✅ | hadolint clean | text | [`ex02/02-hadolint.md`](ex02/02-hadolint.md) |
 
 ## Ex 3: One-click local setup
 | # | Proves | Type | File |
