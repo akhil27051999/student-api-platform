@@ -35,18 +35,18 @@ Status key: ⬜ not started · 🟨 in progress · ✅ done (proof linked)
 - No secrets with default values in code
 
 ## Ex 1: Simple REST API
-- ⬜ Flask app (app factory) with Student CRUD: add, list all, get by ID, update, delete.
-- ⬜ Versioned routes: `/api/v1/students`. Correct HTTP verbs and status codes (400/404, not 500 on bad input).
-- ⬜ `/api/v1/healthcheck` endpoint.
-- ⬜ Schema migrations (Alembic) create the `students` table.
-- ⬜ Config from environment variables only (`.env` locally, never committed).
-- ⬜ Meaningful logs with proper levels.
-- ⬜ Unit tests for every endpoint (pytest), including negative tests.
-- ⬜ OpenAPI spec committed (`openapi.yaml`).
-- ⬜ Postman collection committed (needed from Ex 5).
-- ⬜ `Makefile` builds, tests and runs locally. README: purpose and local setup.
+- ✅ Flask app (app factory) with Student CRUD: add, list all, get by ID, update, delete.
+- ✅ Versioned routes: `/api/v1/students`. Correct HTTP verbs and status codes (400/404, not 500 on bad input).
+- ✅ `/healthcheck` endpoint (unversioned on purpose; see `evidence/ex01/03-healthcheck.md`).
+- ✅ Schema migrations (Alembic) create the `students` table.
+- ✅ Config from environment variables only (`.env` locally, never committed).
+- ✅ Meaningful logs with proper levels.
+- ✅ Unit tests for every endpoint (pytest), including negative tests.
+- ✅ OpenAPI spec committed (`openapi.yaml`).
+- ✅ Postman collection committed (needed from Ex 5).
+- ✅ `Makefile` builds, tests and runs locally. README: purpose and local setup.
 
-**Proof:** test run output; curl transcript of CRUD with status codes; healthcheck 200.
+**Proof:** test run output; curl transcript of CRUD with status codes; healthcheck 200. → [evidence/ex01/](evidence/ex01/)
 
 ## Ex 2: Containerise
 - ⬜ Multi-stage Dockerfile: build stage, then a slim runtime stage (no pytest in runtime).

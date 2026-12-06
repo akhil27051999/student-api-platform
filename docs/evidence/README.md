@@ -28,9 +28,10 @@ Status key: ⬜ not captured · ✅ captured (linked)
 ## Ex 1: REST API
 | # | Proves | Type | File |
 |---|---|---|---|
-| ⬜ | Test run (incl. negative tests) | text | `ex01/01-tests.md` |
-| ⬜ | CRUD on `/api/v1/students` with correct status codes (curl) | text | `ex01/02-api-crud.md` |
-| ⬜ | `/api/v1/healthcheck` returns 200 | text | `ex01/03-healthcheck.md` |
+| ✅ | Test run (incl. negative tests) | text | [`ex01/01-tests.md`](ex01/01-tests.md) |
+| ✅ | CRUD on `/api/v1/students` with correct status codes (curl) | text | [`ex01/02-api-crud.md`](ex01/02-api-crud.md) |
+| ✅ | `/healthcheck` returns 200 | text | [`ex01/03-healthcheck.md`](ex01/03-healthcheck.md) |
+| ✅ | Postman collection green via newman | text | [`ex01/04-postman.md`](ex01/04-postman.md) |
 
 ## Ex 2: Container
 | # | Proves | Type | File |
