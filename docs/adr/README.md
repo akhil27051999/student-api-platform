@@ -5,6 +5,7 @@ One decision per file: `NNNN-short-slug.md`, created from [../templates/adr.md](
 | ADR | Decision | Status | Date |
 |---|---|---|---|
 | [0001](0001-alpine-base-image.md) | python:3.14-alpine as runtime base image | Accepted | 2026-12-06 |
+| [0002](0002-self-hosted-runner-public-repo.md) | Self-hosted runner on public repo: push-only triggers + external-contributor approval | Accepted | 2026-12-06 |
 
 Decisions coming up in the roadmap:
 - Migrations: where and when they run (phase 1/3/4)

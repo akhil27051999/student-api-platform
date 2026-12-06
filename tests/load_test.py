@@ -1,9 +1,12 @@
-from locust import HttpUser, task, between
 import random
+from typing import ClassVar
+
+from locust import HttpUser, between, task
+
 
 class StudentApiUser(HttpUser):
     wait_time = between(1, 2)
-    last_student_ids = []
+    last_student_ids: ClassVar[list[int]] = []
 
     @task(1)
     def home(self):

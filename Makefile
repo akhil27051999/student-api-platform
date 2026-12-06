@@ -3,11 +3,15 @@ PY      := $(VENV)/bin/python
 PIP     := $(VENV)/bin/pip
 VERSION := 1.0.0
 COMPOSE := VERSION=$(VERSION) docker compose
+REGISTRY   ?= ghcr.io
+IMAGE      := student-api:$(VERSION)
+IMAGE_REPO := $(REGISTRY)/akhil27051999/student-api
+HADOLINT   := hadolint/hadolint:v2.15.1
 
-.PHONY: help install test clean build db-start db-migrate run stop down logs ps
+.PHONY: help install test lint clean build db-start db-migrate run stop down logs ps docker-login push docker-logout
 
 help: ## List targets
-	@grep -E '^[a-z.-]+:.*## ' Makefile | awk -F':.*## ' '{printf "%-12s %s\n", $$1, $$2}'
+	@grep -E '^[a-z.-]+:.*## ' Makefile | awk -F':.*## ' '{printf "%-14s %s\n", $$1, $$2}'
 
 # ---------- one-click stack (docker compose) ----------
 .env:
@@ -39,6 +43,22 @@ stop: ## Stop the stack, keep the data
 
 down: ## Remove the stack AND the DB volume
 	$(COMPOSE) down -v
+
+# ---------- CI ----------
+lint: install ## Lint Python (ruff) and Dockerfile (hadolint)
+	$(VENV)/bin/ruff check app tests migrations
+	docker run --rm -i $(HADOLINT) < Dockerfile
+
+docker-login: ## Log in to the registry (needs REGISTRY_USER, REGISTRY_TOKEN)
+	@test -n "$$REGISTRY_USER" && test -n "$$REGISTRY_TOKEN" || { echo "set REGISTRY_USER and REGISTRY_TOKEN"; exit 1; }
+	@echo "$$REGISTRY_TOKEN" | docker login $(REGISTRY) -u "$$REGISTRY_USER" --password-stdin
+
+push: build ## Tag and push student-api:VERSION to the registry
+	docker tag $(IMAGE) $(IMAGE_REPO):$(VERSION)
+	docker push $(IMAGE_REPO):$(VERSION)
+
+docker-logout: ## Remove registry credentials from this machine
+	docker logout $(REGISTRY)
 
 # ---------- local dev (venv) ----------
 $(VENV)/bin/activate: requirements.txt requirements-dev.txt

@@ -1,8 +1,9 @@
-from flask import Flask, jsonify # flask is a web framework for Python
-from flask_sqlalchemy import SQLAlchemy # SQLAlchemy is a SQL toolkit and Object Relational Mapper for Python
-from flask_migrate import Migrate # Migrate is a database migration tool for Flask
+from flask import Flask, jsonify
+from flask_migrate import Migrate
+from flask_sqlalchemy import SQLAlchemy
 from prometheus_flask_exporter import PrometheusMetrics
-from .logger import setup_logger # logger is a module that sets up the logger for the app
+
+from .logger import setup_logger
 
 db = SQLAlchemy() 
 migrate = Migrate() 
@@ -31,9 +32,9 @@ def create_app(config_class=None):
     migrate.init_app(app, db) 
 
     with app.app_context(): 
-        from . import models
+        from . import models  # noqa: F401  registers models with SQLAlchemy
     
-    from .routes import student_bp 
+    from .routes import student_bp
     app.register_blueprint(student_bp, url_prefix='/api/v1/students') 
     
     @app.route('/') 

@@ -1,6 +1,8 @@
+import random
+
 from app import create_app, db
 from app.models import Student
-import random
+
 
 def seed_students(count=100):
     domains = [

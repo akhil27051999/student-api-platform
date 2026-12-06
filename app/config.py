@@ -1,6 +1,8 @@
 import os
+
 from dotenv import load_dotenv
 from sqlalchemy.engine import URL
+
 # This file is used to configure the application settings
 # Load environment variables from a .env file
 load_dotenv()

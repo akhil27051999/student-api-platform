@@ -1,6 +1,7 @@
-from flask import Blueprint, request, jsonify, current_app
-from app.models import db, Student
+from flask import Blueprint, current_app, jsonify, request
 from sqlalchemy.exc import IntegrityError
+
+from app.models import Student, db
 
 student_bp = Blueprint('student', __name__)
     
