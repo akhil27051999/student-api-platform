@@ -5,7 +5,7 @@
 Captured 2026-12-15 by Claude from the GitHub API and job log of run [47666903858](https://github.com/akhil27051999/student-api-platform/actions/runs/47666903858) (2026-12-06, commit `4537ca7`). Log lines trimmed to the relevant output; timestamps are UTC.
 
 **Limits of this run**
-- Path filtering is configured (`on.push.paths` in `.github/workflows/ci.yaml`) but no docs-only push has happened since the workflow landed, so "doesn't run on unrelated changes" is not demonstrated here.
+- This run predates the ADR-0002 amendment (path filtering moved inside the job). A run that skips the pipeline on a docs-only change is not shown here yet.
 - `Layer already exists` on most layers: an image with shared layers had already been pushed before this run.
 
 ## Run and job

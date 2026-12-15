@@ -29,4 +29,4 @@ $ gh api graphql -f query='{repository(owner:"akhil27051999",name:"student-api-p
 {"mergeStateStatus":"BLOCKED","mergeable":"MERGEABLE","reviewDecision":null,"commits":{"nodes":[{"commit":{"statusCheckRollup":null}}]}}
 ```
 
-[Likely] GitHub does not count `workflow_dispatch` runs toward a PR's required checks; only the `push` path has been shown to work. The fix belongs in the workflow design (open).
+[Likely] GitHub does not count `workflow_dispatch` runs toward a PR's required checks; only the `push` path has been shown to work. **Fixed** in the same PR: path filtering moved from `on.push.paths` into the job, so every push produces a `ci` check (ADR-0002 amendment).

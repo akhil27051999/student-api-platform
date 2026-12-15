@@ -70,7 +70,7 @@ Status key: ⬜ not started · 🟨 in progress · ✅ done (proof linked)
 ## Ex 4: CI pipeline
 - ✅ GitHub Actions: build → test → lint → docker login → build + push (Docker Hub or GHCR). Each step calls a `make` target.
 - ✅ Runs on a **self-hosted runner** on this laptop.
-- ✅ Triggers only on changes under the app's code paths, plus `workflow_dispatch`.
+- ✅ Pipeline runs only on changes under the app's code paths, plus `workflow_dispatch`. Filtering is inside the job so docs-only PRs still get the required check ([ADR-0002 amendment](adr/0002-self-hosted-runner-public-repo.md#amendment-2026-12-15-path-filtering-moved-inside-the-job)).
 - ✅ CI checks added as required status checks on `main`.
 - ✅ Public repo + self-hosted runner → [ADR-0002](adr/0002-self-hosted-runner-public-repo.md): push-only triggers (no `pull_request`), fork-PR approval required for all external contributors.
 
