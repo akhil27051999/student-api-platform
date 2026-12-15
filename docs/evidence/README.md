@@ -47,8 +47,9 @@ Status key: ⬜ not captured · ✅ captured (linked)
 ## Ex 4: CI
 | # | Proves | Type | File |
 |---|---|---|---|
-| ⬜ | Green run on the self-hosted runner | screenshot | `ex04/01-ci-run.png` |
-| ⬜ | Semver image in the registry | screenshot | `ex04/02-registry.png` |
+| ✅ | Green run on the self-hosted runner | text | [`ex04/01-ci-run.md`](ex04/01-ci-run.md) |
+| ✅ | Semver image in the registry (digest matches CI) | text | [`ex04/02-registry.md`](ex04/02-registry.md) |
+| ✅ | `ci` is a required status check on `main` | text | [`ex04/03-required-check.md`](ex04/03-required-check.md) |
 
 ## Ex 5: Bare metal (Vagrant)
 | # | Proves | Type | File |

@@ -68,13 +68,13 @@ Status key: ⬜ not started · 🟨 in progress · ✅ done (proof linked)
 **Proof:** fresh clone → one `make` command → API answers (transcript). → [evidence/ex03/](evidence/ex03/)
 
 ## Ex 4: CI pipeline
-- ⬜ GitHub Actions: build → test → lint → docker login → build + push (Docker Hub or GHCR). Each step calls a `make` target.
-- ⬜ Runs on a **self-hosted runner** on this laptop.
-- ⬜ Triggers only on changes under the app's code paths, plus `workflow_dispatch`.
-- ⬜ CI checks added as required status checks on `main`.
-- ⚠️ **Decision → ADR:** the repo is public. GitHub warns against self-hosted runners on public repos, because a fork PR can run code on your machine. Pick a mitigation and record it in an ADR: require approval for outside-contributor workflow runs, or don't run on fork PRs, or something else.
+- ✅ GitHub Actions: build → test → lint → docker login → build + push (Docker Hub or GHCR). Each step calls a `make` target.
+- ✅ Runs on a **self-hosted runner** on this laptop.
+- ✅ Pipeline runs only on changes under the app's code paths, plus `workflow_dispatch`. Filtering is inside the job so docs-only PRs still get the required check ([ADR-0002 amendment](adr/0002-self-hosted-runner-public-repo.md#amendment-2026-12-15-path-filtering-moved-inside-the-job)).
+- ✅ CI checks added as required status checks on `main`.
+- ✅ Public repo + self-hosted runner → [ADR-0002](adr/0002-self-hosted-runner-public-repo.md): push-only triggers (no `pull_request`), fork-PR approval required for all external contributors.
 
-**Proof:** a green run on the self-hosted runner; the image in the registry with its semver tag.
+**Proof:** a green run on the self-hosted runner; the image in the registry with its semver tag. → [evidence/ex04/](evidence/ex04/)
 
 ## Ex 5: Deploy on bare metal (Vagrant)
 - ⬜ Vagrantfile (UTM on Apple Silicon); treat the box as production.
