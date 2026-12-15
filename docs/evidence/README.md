@@ -61,7 +61,8 @@ Status key: ⬜ not captured · ✅ captured (linked)
 ## Ex 6: Kubernetes cluster
 | # | Proves | Type | File |
 |---|---|---|---|
-| ⬜ | 3 nodes with `type=` labels | text | `ex06/01-nodes.md` |
+| ✅ | 3 nodes with `type=` labels | text | [`ex06/01-nodes.md`](ex06/01-nodes.md) |
+| ✅ | Calico enforces NetworkPolicy (default-deny blocks a pod) | text | [`ex06/02-calico-netpol.md`](ex06/02-calico-netpol.md) |
 
 ## Ex 7: Kubernetes manifests
 | # | Proves | Type | File |

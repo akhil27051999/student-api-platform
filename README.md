@@ -74,6 +74,16 @@ make postman-prod     # Postman collection against http://127.0.0.1:8080
 ```
 On the box (`make vm-ssh`, `cd /srv/student-api`): `make prod-ps`, `make prod-logs` (Nginx log shows which API served each request), `make prod-stop`, `make prod-down` (deletes the DB volume). Why the image is pulled and where the secrets live: [ADR-0003](docs/adr/0003-production-box-deploy.md).
 
+## Kubernetes cluster (one2n Ex 6)
+A 3-node Minikube cluster (Docker driver, Calico CNI) with nodes labelled `type=application`, `type=database`, `type=dependent_services`. Needs Minikube, kubectl and Colima with at least 6 CPU / 10 GiB (`colima start --cpu 6 --memory 10`); halt the Ex 5 box first (`make vm-halt`).
+```bash
+make cluster-up                         # create or start, wait for Ready, apply labels
+make cluster-status                     # nodes + type label
+make kubectl ARGS="get pods -A"         # kubectl against this cluster only
+make cluster-stop / make cluster-delete
+```
+The cluster uses a **project-local kubeconfig** (`.kube/config`, git-ignored), so it never touches `~/.kube/config` or its current context. Plain `kubectl` in your shell still points wherever it pointed before; use `make kubectl` or `export KUBECONFIG=$PWD/.kube/config`. Why: [ADR-0004](docs/adr/0004-minikube-docker-driver-calico.md).
+
 ## Documentation
 - [docs/ROADMAP.md](docs/ROADMAP.md): phases, required proof for each, status
 - [docs/STRUCTURE.md](docs/STRUCTURE.md): how the docs are organized
