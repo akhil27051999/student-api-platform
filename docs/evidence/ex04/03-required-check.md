@@ -18,4 +18,15 @@ $ gh api repos/{owner}/{repo}/actions/permissions/fork-pr-contributor-approval
 - `integration_id` 15368 is the `github-actions` app, so a `ci` status posted by any other app or token does not count.
 - `strict_required_status_checks_policy: false`: the PR branch doesn't need to be up to date with `main` (solo repo).
 
-**Known consequence (ADR-0002):** CI has path filters, so a docs-only PR never gets a `ci` check and can't merge on its own. Until the workflow handles that, start the check by hand: `gh workflow run CI --ref <branch>`.
+**Known consequence (ADR-0002):** CI has path filters and no `pull_request` trigger, so a docs-only PR never gets a `ci` check from a `push` and can't merge. A manual `workflow_dispatch` run does **not** fix this. Tested on PR #9 (2026-12-15): run [49516785908](https://github.com/akhil27051999/student-api-platform/actions/runs/49516785908) (dispatched, re-run after a Docker Hub timeout) passed on the PR head commit, but the PR stayed `BLOCKED` and showed no checks:
+
+```text
+$ gh api repos/{owner}/{repo}/commits/d77f687c613d55a82d4ff2551ae4be71c09f68c5/check-runs \
+    --jq '.check_runs[]|{name,status,conclusion,app:.app.id,pull_requests:[.pull_requests[].number]}'
+{"app":15368,"conclusion":"success","name":"ci","pull_requests":[9],"status":"completed"}
+
+$ gh api graphql -f query='{repository(owner:"akhil27051999",name:"student-api-platform"){pullRequest(number:9){mergeStateStatus mergeable reviewDecision commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}}'
+{"mergeStateStatus":"BLOCKED","mergeable":"MERGEABLE","reviewDecision":null,"commits":{"nodes":[{"commit":{"statusCheckRollup":null}}]}}
+```
+
+[Likely] GitHub does not count `workflow_dispatch` runs toward a PR's required checks; only the `push` path has been shown to work. The fix belongs in the workflow design (open).
