@@ -1,0 +1,4 @@
+# Set by the root Application (argocd/bootstrap/root.yaml).
+repoURL: https://github.com/akhil27051999/student-api-platform.git
+revision: main
+project: student-api

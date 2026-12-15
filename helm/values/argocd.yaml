@@ -1,0 +1,52 @@
+# argo/argo-cd 10.20.12 (Argo CD v3.6.6), release "argocd" in namespace argocd.
+# Installed once by `make argocd-bootstrap` (Helm, not self-managed); after
+# that it deploys everything else from Git (argocd/). ADR-0007.
+global:
+  nodeSelector:
+    type: dependent_services
+
+# Single user, local cluster: no SSO, no notifications, no ApplicationSets.
+dex:
+  enabled: false
+notifications:
+  enabled: false
+applicationSet:
+  replicas: 0
+
+configs:
+  cm:
+    # Poll Git every ~3 min (no inbound webhook to a laptop cluster).
+    timeout.reconciliation: 180s
+    # Argo CD doesn't assess Application health by default. The root app needs
+    # it so sync waves wait for each child app to be Healthy, not just applied.
+    resource.customizations.health.argoproj.io_Application: |
+      hs = {}
+      hs.status = "Progressing"
+      hs.message = ""
+      if obj.status ~= nil and obj.status.health ~= nil then
+        hs.status = obj.status.health.status
+        if obj.status.health.message ~= nil then
+          hs.message = obj.status.health.message
+        end
+      end
+      return hs
+  params:
+    # TLS is a Part B item; the UI is reached by port-forward only.
+    server.insecure: true
+
+controller:
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 512Mi}
+repoServer:
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 384Mi}
+server:
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 256Mi}
+redis:
+  resources:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {memory: 128Mi}

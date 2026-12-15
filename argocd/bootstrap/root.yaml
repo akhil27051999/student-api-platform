@@ -1,0 +1,25 @@
+# App of apps: the only Application applied by hand (make argocd-bootstrap).
+# It renders argocd/apps, one child Application per component.
+# make argocd-bootstrap ARGOCD_REVISION=<branch> points it (and its children)
+# at a branch for testing; main is the default.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: student-api
+  source:
+    repoURL: https://github.com/akhil27051999/student-api-platform.git
+    targetRevision: main  # REVISION
+    path: argocd/apps
+    helm:
+      valuesObject:
+        revision: main  # REVISION
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
