@@ -1,0 +1,38 @@
+# hashicorp/vault 0.35.0 (Vault 2.2.2), release "vault" in namespace vault.
+# Standalone, file storage on a PVC, dependent_services node. Same layout as
+# Ex 7 (pod vault-0, PVC data-vault-0, data at /vault/data), so the existing
+# data and .vault/init.json keep working. Unseal: make vault-unseal (ADR-0005).
+global:
+  enabled: true
+injector:
+  enabled: false          # ESO delivers secrets; no sidecar injection
+server:
+  image:
+    repository: hashicorp/vault
+    tag: "2.2.2"
+  nodeSelector:
+    type: dependent_services
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 256Mi}
+  authDelegator:
+    enabled: true         # TokenReview for Vault's Kubernetes auth
+  dataStorage:
+    enabled: true
+    size: 1Gi
+  standalone:
+    enabled: true
+    config: |-
+      ui = false
+      disable_mlock = true
+      listener "tcp" {
+        # In-cluster only; TLS is a Part B item (cert-manager).
+        tls_disable = 1
+        address = "[::]:8200"
+        cluster_address = "[::]:8201"
+      }
+      storage "file" {
+        path = "/vault/data"
+      }
+ui:
+  enabled: false

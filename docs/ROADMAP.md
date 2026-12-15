@@ -93,7 +93,7 @@ Status key: ⬜ not started · 🟨 in progress · ✅ done (proof linked)
 **Proof:** `kubectl get nodes --show-labels`. → [evidence/ex06/](evidence/ex06/)
 
 ## Ex 7: Deploy to Kubernetes (plain manifests)
-- ✅ One manifest file per component (`application.yml`, `database.yml`, …) in a clear directory layout. → `k8s/`
+- ✅ One manifest file per component (`application.yml`, `database.yml`, …) in a clear directory layout. → `k8s/` (at tag `ex07`; Helm replaced it in Ex 8)
 - ✅ App + DB in the `student-api` namespace; others in their own namespaces, pinned to the right node.
 - ✅ DB migrations run as an **init container** before the app starts.
 - ✅ ConfigMap for env vars; DB credentials via **External Secrets Operator** backed by **Vault** running in the cluster.
@@ -103,11 +103,11 @@ Status key: ⬜ not started · 🟨 in progress · ✅ done (proof linked)
 **Proof:** Postman run against the cluster, all 200; `kubectl get externalsecret` Ready; pods on the expected nodes. → [evidence/ex07/](evidence/ex07/)
 
 ## Ex 8: Helm charts
-- ⬜ Own chart for the API; community charts for Postgres and Vault, vendored under `helm/`.
-- ⬜ The whole stack runs from Helm; the Ex 7 manifests are no longer used.
-- ⬜ README: how to deploy with Helm.
+- ✅ Own chart for the API; community charts for Postgres and Vault, vendored under `helm/`. → `helm/student-api/`, `helm/vendor/` (CloudNativePG for Postgres: [ADR-0006](adr/0006-helm-cnpg-local-path.md))
+- ✅ The whole stack runs from Helm; the Ex 7 manifests are no longer used. → removed from `main`, kept at tag `ex07`
+- ✅ README: how to deploy with Helm.
 
-**Proof:** `helm list -A`; Postman run all 200.
+**Proof:** `helm list -A`; Postman run all 200. → [evidence/ex08/](evidence/ex08/)
 
 ## Ex 9: One-click deploys with ArgoCD
 - ⬜ ArgoCD in the `argocd` namespace on the `dependent_services` node.

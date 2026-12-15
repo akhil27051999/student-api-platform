@@ -74,7 +74,8 @@ Status key: ⬜ not captured · ✅ captured (linked)
 ## Ex 8: Helm
 | # | Proves | Type | File |
 |---|---|---|---|
-| ⬜ | `helm list -A`; Postman all 200 | text | `ex08/01-helm.md` |
+| ✅ | `helm list -A` (5 releases), pods on the expected nodes, ESO synced, chart checksums | text | [`ex08/01-helm-releases.md`](ex08/01-helm-releases.md) |
+| ✅ | Postman run against the Helm stack (9/9), plus a Postgres pod restart | text | [`ex08/02-postman.md`](ex08/02-postman.md) |
 
 ## Ex 9: ArgoCD
 | # | Proves | Type | File |
