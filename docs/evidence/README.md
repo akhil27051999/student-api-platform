@@ -50,6 +50,7 @@ Status key: ⬜ not captured · ✅ captured (linked)
 | ✅ | Green run on the self-hosted runner | text | [`ex04/01-ci-run.md`](ex04/01-ci-run.md) |
 | ✅ | Semver image in the registry (digest matches CI) | text | [`ex04/02-registry.md`](ex04/02-registry.md) |
 | ✅ | `ci` is a required status check on `main` | text | [`ex04/03-required-check.md`](ex04/03-required-check.md) |
+| ✅ | Docs-only push: `ci` passes without building (in-job path filter) | text | [`ex04/04-skip-docs-only.md`](ex04/04-skip-docs-only.md) |
 
 ## Ex 5: Bare metal (Vagrant)
 | # | Proves | Type | File |
