@@ -9,7 +9,8 @@ IMAGE_REPO := $(REGISTRY)/akhil27051999/student-api
 HADOLINT   := hadolint/hadolint:v2.15.1
 
 .PHONY: help install test lint clean build db-start db-migrate run stop down logs ps docker-login push docker-logout \
-        vm-up vm-provision vm-ssh vm-halt vm-destroy deploy prod-up prod-ps prod-logs prod-stop prod-down postman-prod
+        vm-up vm-provision vm-ssh vm-halt vm-destroy deploy prod-up prod-ps prod-logs prod-stop prod-down postman-prod \
+        cluster-up cluster-status cluster-stop cluster-delete kubectl
 
 help: ## List targets
 	@grep -E '^[a-z.-]+:.*## ' Makefile | awk -F':.*## ' '{printf "%-14s %s\n", $$1, $$2}'
@@ -89,6 +90,26 @@ prod-down: ## [box] Remove the prod stack AND the DB volume
 
 postman-prod: ## [Mac] Run the Postman collection against the box on :8080
 	npx newman run postman/student-api.postman_collection.json --env-var baseUrl=http://127.0.0.1:8080 --color off
+
+# ---------- Kubernetes cluster (one2n Ex 6) ----------
+# Project-local kubeconfig: never touches ~/.kube/config or its current context.
+export KUBECONFIG := $(CURDIR)/.kube/config
+KUBE_CONTEXT := student-api
+
+cluster-up: ## 3-node Minikube (Docker driver, Calico), nodes labelled type=...
+	scripts/cluster.sh up
+
+cluster-status: ## Nodes with their type= labels
+	scripts/cluster.sh status
+
+cluster-stop: ## Stop the cluster, keep state
+	scripts/cluster.sh stop
+
+cluster-delete: ## Delete the cluster
+	scripts/cluster.sh delete
+
+kubectl: ## kubectl against this project's cluster only: make kubectl ARGS="get pods -A"
+	kubectl --context $(KUBE_CONTEXT) $(ARGS)
 
 # ---------- CI ----------
 lint: install ## Lint Python (ruff) and Dockerfile (hadolint)

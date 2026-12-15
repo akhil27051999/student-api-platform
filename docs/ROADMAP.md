@@ -86,11 +86,11 @@ Status key: ⬜ not started · 🟨 in progress · ✅ done (proof linked)
 **Proof:** Postman run, every endpoint 200; Nginx log showing both upstreams serving. → [evidence/ex05/](evidence/ex05/)
 
 ## Ex 6: Kubernetes cluster
-- ⬜ 3-node Minikube cluster, treated as production.
-- ⬜ Node labels: `type=application`, `type=database`, `type=dependent_services`.
-- ⬜ Record the driver and CNI choice in an ADR. Part B needs an enforcing CNI (Calico or Cilium); choosing it now avoids rebuilding the cluster later.
+- ✅ 3-node Minikube cluster, treated as production. → `scripts/cluster.sh`, `make cluster-up`
+- ✅ Node labels: `type=application`, `type=database`, `type=dependent_services`.
+- ✅ Driver and CNI → [ADR-0004](adr/0004-minikube-docker-driver-calico.md): Docker driver on Colima (6 CPU / 10 GiB), Calico (NetworkPolicy enforcement verified), project-local kubeconfig.
 
-**Proof:** `kubectl get nodes --show-labels`.
+**Proof:** `kubectl get nodes --show-labels`. → [evidence/ex06/](evidence/ex06/)
 
 ## Ex 7: Deploy to Kubernetes (plain manifests)
 - ⬜ One manifest file per component (`application.yml`, `database.yml`, …) in a clear directory layout.

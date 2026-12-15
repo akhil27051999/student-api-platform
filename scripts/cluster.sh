@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# one2n Ex 6: 3-node Minikube cluster ("production"), Docker driver, Calico CNI.
+#
+#   scripts/cluster.sh up       # create (or start) the cluster and label the nodes
+#   scripts/cluster.sh status   # nodes with their type= labels
+#   scripts/cluster.sh stop     # stop, keep state
+#   scripts/cluster.sh delete   # delete the cluster
+#
+# Uses a project-local kubeconfig (.kube/config in the repo, git-ignored) so it
+# never touches ~/.kube/config or its current context. Run project kubectl as
+# `make kubectl ARGS=...` or `KUBECONFIG=$PWD/.kube/config kubectl ...`.
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export KUBECONFIG="$REPO_ROOT/.kube/config"
+export MINIKUBE_IN_STYLE=false
+
+PROFILE="${PROFILE:-student-api}"
+K8S_VERSION="${K8S_VERSION:-v1.35.1}"
+NODES=3
+NODE_CPUS="${NODE_CPUS:-2}"
+NODE_MEMORY="${NODE_MEMORY:-3g}"
+
+# Node -> one2n label. Minikube names nodes <profile>, <profile>-m02, <profile>-m03.
+# (A function, not an associative array: macOS ships bash 3.2.)
+node_type() {
+  case "$1" in
+    "$PROFILE")     echo application ;;
+    "$PROFILE-m02") echo database ;;
+    "$PROFILE-m03") echo dependent_services ;;
+  esac
+}
+
+log() { printf '==> %s\n' "$*"; }
+die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+kc()  { kubectl --context "$PROFILE" "$@"; }
+
+require_tools() {
+  local t
+  for t in minikube kubectl docker; do
+    command -v "$t" >/dev/null 2>&1 || die "$t not found (brew install $t)"
+  done
+  docker info >/dev/null 2>&1 || die "Docker is not running (colima start --cpu 6 --memory 10)"
+}
+
+cluster_exists() {
+  local profiles
+  profiles=$(minikube profile list -o json 2>/dev/null || true)
+  [[ "$profiles" == *"\"Name\":\"$PROFILE\""* ]]
+}
+
+create_or_start() {
+  mkdir -p "$(dirname "$KUBECONFIG")"
+  if cluster_exists; then
+    log "cluster $PROFILE exists: starting"
+    minikube start -p "$PROFILE"
+    return
+  fi
+  log "creating $PROFILE: $NODES nodes x ${NODE_CPUS} CPU / ${NODE_MEMORY}, Kubernetes $K8S_VERSION, Calico"
+  minikube start -p "$PROFILE" \
+    --driver=docker \
+    --nodes="$NODES" \
+    --cpus="$NODE_CPUS" \
+    --memory="$NODE_MEMORY" \
+    --kubernetes-version="$K8S_VERSION" \
+    --cni=calico
+}
+
+label_nodes() {
+  local node
+  for node in "$PROFILE" "$PROFILE-m02" "$PROFILE-m03"; do
+    log "label $node type=$(node_type "$node")"
+    kc label node "$node" "type=$(node_type "$node")" --overwrite
+  done
+}
+
+wait_ready() {
+  log "waiting for nodes and Calico to be Ready"
+  kc wait --for=condition=Ready node --all --timeout=300s
+  kc -n kube-system rollout status daemonset/calico-node --timeout=300s
+}
+
+status() {
+  kc get nodes -L type -o wide
+}
+
+main() {
+  case "${1:-}" in
+    up)     require_tools; create_or_start; wait_ready; label_nodes; status ;;
+    status) status ;;
+    stop)   minikube stop -p "$PROFILE" ;;
+    delete) minikube delete -p "$PROFILE" ;;
+    *)      echo "usage: $0 up|status|stop|delete" >&2; exit 2 ;;
+  esac
+}
+
+main "$@"

@@ -8,3 +8,6 @@ __pycache__/
 vagrant/.vagrant/
 *.pem
 deploy/.env.prod
+
+# Project-local kubeconfig (never ~/.kube/config)
+.kube/
