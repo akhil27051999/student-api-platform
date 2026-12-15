@@ -3,3 +3,8 @@ __pycache__/
 .env
 .env.test
 *.log
+
+# Vagrant
+vagrant/.vagrant/
+*.pem
+deploy/.env.prod

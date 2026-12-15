@@ -61,6 +61,19 @@ Each target runs the ones before it, so `make run` on its own is enough. The oth
 - `POSTGRES_*` values only apply when the DB volume is first created. After changing them, `make down` (deletes data), then `make run`.
 - "Wrong thing answering on a port": `lsof -nP -iTCP:<port> -sTCP:LISTEN`. A process bound to `127.0.0.1` wins over one bound to `*`.
 
+## Production box (one2n Ex 5)
+A UTM VM on the Mac treated as production: [vagrant/Vagrantfile](vagrant/Vagrantfile) creates it, [vagrant/provision.sh](vagrant/provision.sh) installs Docker, and [deploy/docker-compose.prod.yaml](deploy/docker-compose.prod.yaml) runs Postgres → migrations → **2 API containers** → **Nginx** ([config](deploy/nginx/nginx.conf)) on port **8080**.
+
+Needs UTM, Vagrant and `vagrant plugin install vagrant_utm` (Apple Silicon).
+```bash
+make vm-up            # create + provision the box (first run downloads the box)
+make vm-ssh           # once: create /etc/student-api/prod.env from deploy/.env.prod.example
+                      #   sudo install -m 0640 -o root -g docker /dev/stdin /etc/student-api/prod.env
+make deploy           # pull the GHCR image, migrate, start the stack
+make postman-prod     # Postman collection against http://127.0.0.1:8080
+```
+On the box (`make vm-ssh`, `cd /srv/student-api`): `make prod-ps`, `make prod-logs` (Nginx log shows which API served each request), `make prod-stop`, `make prod-down` (deletes the DB volume). Why the image is pulled and where the secrets live: [ADR-0003](docs/adr/0003-production-box-deploy.md).
+
 ## Documentation
 - [docs/ROADMAP.md](docs/ROADMAP.md): phases, required proof for each, status
 - [docs/STRUCTURE.md](docs/STRUCTURE.md): how the docs are organized

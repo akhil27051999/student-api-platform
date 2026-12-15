@@ -54,8 +54,8 @@ Status key: ⬜ not captured · ✅ captured (linked)
 ## Ex 5: Bare metal (Vagrant)
 | # | Proves | Type | File |
 |---|---|---|---|
-| ⬜ | Postman run, every endpoint 200 on :8080 | text | `ex05/01-postman.md` |
-| ⬜ | Nginx log showing both API upstreams | text | `ex05/02-nginx-lb.md` |
+| ✅ | Postman run green on :8080 (9 requests, 12 assertions) | text | [`ex05/01-postman.md`](ex05/01-postman.md) |
+| ✅ | Nginx log showing both API upstreams, plus failover with one stopped | text | [`ex05/02-nginx-lb.md`](ex05/02-nginx-lb.md) |
 
 ## Ex 6: Kubernetes cluster
 | # | Proves | Type | File |

@@ -1,0 +1,38 @@
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+#
+# one2n Ex 5: the "production" box for the student API, a local UTM VM on
+# Apple Silicon. Needs: UTM 5.x, Vagrant 2.4+, `vagrant plugin install vagrant_utm`.
+#
+#   cd vagrant && vagrant up      # create and boot
+#   vagrant ssh                   # shell on the box
+#   vagrant halt / vagrant destroy
+
+Vagrant.configure("2") do |config|
+  # Official arm64 Ubuntu 24.04 box for the UTM provider. Version pinned so a
+  # rebuild gets the same base image.
+  config.vm.box = "utm/ubuntu-24.04"
+  config.vm.box_version = "0.0.1"
+  config.vm.hostname = "student-api-prod"
+
+  # Nginx listens on 8080 in the VM. Bound to 127.0.0.1 so the API is reachable
+  # from this Mac only, not from the rest of the network.
+  config.vm.network "forwarded_port", guest: 8080, host: 8080, host_ip: "127.0.0.1"
+
+  # The repo root, not just vagrant/, so the box can see the compose files,
+  # Makefile and Nginx config. Shared over VirtFS (the plugin's default).
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+  config.vm.synced_folder "..", "/srv/student-api"
+
+  config.vm.provider :utm do |utm|
+    utm.name = "student-api-prod"
+    # 2 API containers + Postgres + Nginx + image builds. 3 GiB fits next to
+    # Colima's 6 GiB on a 16 GB Mac.
+    utm.memory = 3072
+    utm.cpus = 2
+  end
+
+  # System updates, Docker Engine + Compose v2, make. Runs as root on first
+  # `vagrant up`; re-run with `vagrant provision`.
+  config.vm.provision "shell", path: "provision.sh"
+end

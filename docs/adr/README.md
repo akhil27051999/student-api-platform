@@ -6,6 +6,7 @@ One decision per file: `NNNN-short-slug.md`, created from [../templates/adr.md](
 |---|---|---|---|
 | [0001](0001-alpine-base-image.md) | python:3.14-alpine as runtime base image | Accepted | 2026-12-06 |
 | [0002](0002-self-hosted-runner-public-repo.md) | Self-hosted runner on public repo: push-only triggers + external-contributor approval | Accepted | 2026-12-06 |
+| [0003](0003-production-box-deploy.md) | Production box: pull the CI image from GHCR, secrets only on the box, two named API services | Accepted | 2026-12-15 |
 
 Decisions coming up in the roadmap:
 - Migrations: where and when they run (phase 1/3/4)
