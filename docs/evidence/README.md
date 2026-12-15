@@ -81,7 +81,7 @@ Status key: ⬜ not captured · ✅ captured (linked)
 | # | Proves | Type | File |
 |---|---|---|---|
 | ✅ | Fresh cluster → all apps Synced + Healthy; declarative project/repo/apps; self-heal | text | [`ex09/01-argocd.md`](ex09/01-argocd.md) |
-| ⬜ | Merge → CI → tag bump → sync → new pods (timestamps) | text | `ex09/02-release-flow.md` |
+| ✅ | Merge → CI → tag bump → sync → new pods (timestamps) | text | [`ex09/02-release-flow.md`](ex09/02-release-flow.md) |
 
 ## Ex 10: Observability stack
 | # | Proves | Type | File |
