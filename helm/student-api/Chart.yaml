@@ -1,0 +1,7 @@
+apiVersion: v2
+name: student-api
+description: Student REST API with its DB credentials from Vault via External Secrets (one2n Ex 8)
+type: application
+version: 0.1.0
+# The API image tag lives in values.yaml (image.tag), pinned to a sha- tag.
+appVersion: "1.0.0"

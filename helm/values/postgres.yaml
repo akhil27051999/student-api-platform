@@ -1,0 +1,30 @@
+# cnpg/cluster 0.9.0, release "postgres" in namespace student-api: one
+# CloudNativePG Cluster on the database node. The owner's credentials come from
+# Secret student-api-db, which ESO syncs from Vault (student-api chart).
+type: postgresql
+mode: standalone
+version:
+  postgresql: "18"
+cluster:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie
+  storage:
+    size: 2Gi
+    storageClass: local-path
+  affinity:
+    nodeSelector:
+      type: database
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 512Mi}
+  # No superuser over the network; the app connects as the database owner.
+  enableSuperuserAccess: false
+  initdb:
+    database: student_postgres_db
+    owner: student_user
+    secret:
+      name: student-api-db
+  monitoring:
+    enabled: false
+backups:
+  enabled: false          # B7: barman-cloud to MinIO

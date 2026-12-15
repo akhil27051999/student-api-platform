@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "student-api.name" . }}
+  labels:
+    {{- include "student-api.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "student-api.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "student-api.labels" . | nindent 8 }}
+      annotations:
+        # Roll the pods when settings change.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      nodeSelector:
+        {{- toYaml .Values.nodeSelector | nindent 8 }}
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      initContainers:
+        # 1. Wait until Postgres accepts connections. -U: uid 10001 has no
+        #    passwd entry in this image, and pg_isready needs a user name.
+        - name: wait-for-db
+          image: {{ .Values.database.waitImage }}
+          command: ["sh", "-c", "until pg_isready -h \"$POSTGRES_HOST\" -p \"$POSTGRES_PORT\" -U healthcheck; do echo waiting for postgres; sleep 2; done"]
+          envFrom:
+            - configMapRef:
+                name: {{ include "student-api.name" . }}-config
+          securityContext: &container-security
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+        # 2. Apply migrations; a no-op once the schema is at head. First-time
+        #    runs on two replicas can race (the loser restarts); B3 moves this
+        #    to a PreSync Job.
+        - name: migrate
+          image: {{ include "student-api.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["flask", "--app", "app", "db", "upgrade"]
+          envFrom: &app-env
+            - configMapRef:
+                name: {{ include "student-api.name" . }}-config
+            - secretRef:
+                name: {{ .Values.secrets.targetSecret }}
+          securityContext: *container-security
+      containers:
+        - name: api
+          image: {{ include "student-api.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom: *app-env
+          ports:
+            - name: http
+              containerPort: {{ .Values.service.targetPort }}
+          readinessProbe:
+            httpGet:
+              path: /healthcheck
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthcheck
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext: *container-security

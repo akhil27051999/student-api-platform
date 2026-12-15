@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "student-api.name" . }}
+  labels:
+    {{- include "student-api.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "student-api.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.targetPort }}

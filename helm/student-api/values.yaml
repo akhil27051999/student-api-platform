@@ -1,0 +1,44 @@
+# Defaults for the student-api chart. Override per environment with -f.
+
+image:
+  repository: ghcr.io/akhil27051999/student-api
+  # Immutable sha-<commit> tag, never 1.0.0 (it moves). CI pushes one per main build.
+  tag: sha-24e61c8
+  pullPolicy: IfNotPresent
+
+replicaCount: 2
+
+nodeSelector:
+  type: application
+
+config:
+  DEBUG: "False"
+  LOG_LEVEL: INFO
+
+database:
+  # CloudNativePG creates <cluster>-rw for the primary (release "postgres").
+  host: postgres-cluster-rw
+  port: 5432
+  waitImage: postgres:18-alpine
+
+service:
+  port: 80
+  targetPort: 5000
+
+resources:
+  requests: {cpu: 100m, memory: 128Mi}
+  limits: {memory: 256Mi}
+
+# DB credentials: Vault -> ESO -> Secret <secrets.targetSecret>.
+# The Vault side (KV path, policy, Kubernetes auth role) is scripts/vault.sh.
+secrets:
+  targetSecret: student-api-db
+  refreshInterval: 1h
+  vault:
+    server: http://vault.vault.svc:8200
+    kvMount: secret
+    key: student-api/db
+    authMount: kubernetes
+    role: student-api
+    audience: vault
+  serviceAccount: student-api-secrets

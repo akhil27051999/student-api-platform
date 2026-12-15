@@ -23,7 +23,7 @@ APP_NS=student-api
 ESO_SA=student-api-secrets          # service account ESO authenticates as
 VAULT_ROLE=student-api
 VAULT_POLICY=student-api-read
-# ESO must request service-account tokens with this audience (k8s/secrets.yml).
+# ESO must request service-account tokens with this audience (SecretStore in helm/student-api/templates/secrets.yaml).
 DB_SECRET_PATH=secret/student-api/db
 
 log() { printf '==> %s\n' "$*"; }
@@ -49,7 +49,7 @@ is_sealed()      { [ "$(status_json | jq -r .sealed)" != false ]; }
 require() {
   local t
   for t in kubectl jq; do command -v "$t" >/dev/null 2>&1 || die "$t not found"; done
-  kc get pod vault-0 >/dev/null 2>&1 || die "vault-0 not found: apply k8s/vault.yml first"
+  kc get pod vault-0 >/dev/null 2>&1 || die "vault-0 not found: install the vault Helm release first (make helm-deploy)"
   kc wait --for=jsonpath='{.status.phase}'=Running pod/vault-0 --timeout=120s >/dev/null
 }
 

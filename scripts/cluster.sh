@@ -74,6 +74,16 @@ label_nodes() {
   done
 }
 
+# The default "standard" hostpath provisioner puts every volume on the
+# control-plane node and ignores fsGroup. local-path (WaitForFirstConsumer)
+# creates the volume on the node the pod is scheduled to (ADR-0006).
+storage() {
+  log "storage: local-path as default StorageClass"
+  minikube -p "$PROFILE" addons enable storage-provisioner-rancher >/dev/null
+  kc patch storageclass standard -p '{"metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"false"}}}' >/dev/null
+  kc patch storageclass local-path -p '{"metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}' >/dev/null
+}
+
 wait_ready() {
   log "waiting for nodes and Calico to be Ready"
   kc wait --for=condition=Ready node --all --timeout=300s
@@ -86,7 +96,7 @@ status() {
 
 main() {
   case "${1:-}" in
-    up)     require_tools; create_or_start; wait_ready; label_nodes; status ;;
+    up)     require_tools; create_or_start; wait_ready; label_nodes; storage; status ;;
     status) status ;;
     stop)   minikube stop -p "$PROFILE" ;;
     delete) minikube delete -p "$PROFILE" ;;

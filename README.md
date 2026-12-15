@@ -84,21 +84,27 @@ make cluster-stop / make cluster-delete
 ```
 The cluster uses a **project-local kubeconfig** (`.kube/config`, git-ignored), so it never touches `~/.kube/config` or its current context. Plain `kubectl` in your shell still points wherever it pointed before; use `make kubectl` or `export KUBECONFIG=$PWD/.kube/config`. Why: [ADR-0004](docs/adr/0004-minikube-docker-driver-calico.md).
 
-## Deploy to Kubernetes (one2n Ex 7)
-Plain manifests in [k8s/](k8s/), one per component: `namespaces`, `vault`, `external-secrets` (rendered from the pinned chart), `secrets` (SecretStore + ExternalSecret), `database`, `application`. DB credentials live in an in-cluster Vault and reach the app only through External Secrets Operator using Vault's Kubernetes auth ([ADR-0005](docs/adr/0005-k8s-secrets-vault-eso.md)).
+## Deploy to Kubernetes with Helm (one2n Ex 8)
+Five Helm releases. The API uses its own chart in [helm/student-api/](helm/student-api/). Postgres, Vault and External Secrets use community charts, vendored as archives in [helm/vendor/](helm/vendor/) (checksums in `SHA256SUMS`), and each one's settings are in [helm/values/](helm/values/). DB credentials live in an in-cluster Vault and reach the app and Postgres only through External Secrets Operator, which logs in with Vault's Kubernetes auth ([ADR-0005](docs/adr/0005-k8s-secrets-vault-eso.md)). Postgres runs on CloudNativePG ([ADR-0006](docs/adr/0006-helm-cnpg-local-path.md)).
 ```bash
-make cluster-up       # Ex 6 cluster
-make k8s-deploy       # everything, in order; first run also initialises Vault (keys -> .vault/init.json)
-make k8s-status       # pods + nodes, ESO sync state
+make cluster-up       # Ex 6 cluster (also sets local-path as the default StorageClass)
+make helm-deploy      # verify chart checksums, then install/upgrade all releases in order;
+                      # first run also initialises Vault (keys -> .vault/init.json)
+make helm-status      # helm list -A, pods + nodes, ESO sync, Postgres cluster state
 make postman-k8s      # Postman collection via a port-forward on localhost:8081
 make k8s-port-forward # API on http://localhost:8081 until Ctrl+C
 ```
-| Placement | Node label |
-|---|---|
-| API (2 replicas, init containers `wait-for-db` → `migrate`), Postgres | `type=application`, `type=database` |
-| Vault, ESO | `type=dependent_services` |
+| Release | Chart | Namespace | Node label |
+|---|---|---|---|
+| `vault` | `hashicorp/vault` 0.35.0 | `vault` | `type=dependent_services` |
+| `external-secrets` | `external-secrets` 2.15.0 | `external-secrets` | `type=dependent_services` |
+| `cnpg` | `cnpg/cloudnative-pg` 0.30.0 (operator) | `cnpg-system` | `type=dependent_services` |
+| `student-api` | own chart (API ×2, init containers `wait-for-db` → `migrate`, Service, SecretStore, ExternalSecret) | `student-api` | `type=application` |
+| `postgres` | `cnpg/cluster` 0.9.0 (Postgres 18, service `postgres-cluster-rw`) | `student-api` | `type=database` |
 
-**After a Vault pod restart** Vault is sealed: run `make vault-unseal`. **Keep `.vault/init.json` safe**: it's the only copy of the unseal key and root token, and it's git-ignored. `make k8s-deploy` is safe to re-run; it never rotates the DB password.
+The order matters, and `make helm-deploy` enforces it. Vault must be unsealed before ESO can sync. The `student-api` release creates the Secret that Postgres's `initdb` reads, so it goes before `postgres`. Override the API image with `--set image.tag=sha-<commit>` (see [helm/student-api/values.yaml](helm/student-api/values.yaml)).
+
+**After a Vault pod restart** Vault is sealed: run `make vault-unseal`. **Keep `.vault/init.json` safe**: it's the only copy of the unseal key and root token, and it's git-ignored. `make helm-deploy` is safe to re-run, and it never rotates the DB password. The plain Ex 7 manifests this replaced are preserved at tag [`ex07`](https://github.com/akhil27051999/student-api-platform/tree/ex07/k8s).
 
 ## Documentation
 - [docs/ROADMAP.md](docs/ROADMAP.md): phases, required proof for each, status

@@ -1,0 +1,12 @@
+# cnpg/cloudnative-pg 0.30.0 (CloudNativePG 1.31.0), release "cnpg" in
+# namespace cnpg-system. The operator; the database itself is the "postgres"
+# release (helm/values/postgres.yaml). ADR-0006.
+crds:
+  create: true
+config:
+  clusterWide: true
+nodeSelector:
+  type: dependent_services
+resources:
+  requests: {cpu: 50m, memory: 128Mi}
+  limits: {memory: 256Mi}
