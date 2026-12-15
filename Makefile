@@ -2,7 +2,8 @@ VENV    := venv
 PY      := $(VENV)/bin/python
 PIP     := $(VENV)/bin/pip
 VERSION := 1.0.0
-COMPOSE := VERSION=$(VERSION) docker compose
+GIT_SHA := $(shell git rev-parse --short=7 HEAD 2>/dev/null || echo unknown)
+COMPOSE := VERSION=$(VERSION) GIT_SHA=$(GIT_SHA) docker compose
 REGISTRY   ?= ghcr.io
 IMAGE      := student-api:$(VERSION)
 IMAGE_REPO := $(REGISTRY)/akhil27051999/student-api
@@ -120,9 +121,16 @@ docker-login: ## Log in to the registry (needs REGISTRY_USER, REGISTRY_TOKEN)
 	@test -n "$$REGISTRY_USER" && test -n "$$REGISTRY_TOKEN" || { echo "set REGISTRY_USER and REGISTRY_TOKEN"; exit 1; }
 	@echo "$$REGISTRY_TOKEN" | docker login $(REGISTRY) -u "$$REGISTRY_USER" --password-stdin
 
-push: build ## Tag and push student-api:VERSION to the registry
+# Two tags per push: VERSION (moves with every main build) and sha-<commit>
+# (never moves; pin this one in deployments). Refuses a dirty tree, because
+# the sha tag would then name a commit the image wasn't built from.
+push: build ## Push student-api as :VERSION and :sha-<commit> to the registry
+	@git diff --quiet HEAD -- || { echo "refusing to push: uncommitted changes to tracked files"; exit 1; }
 	docker tag $(IMAGE) $(IMAGE_REPO):$(VERSION)
+	docker tag $(IMAGE) $(IMAGE_REPO):sha-$(GIT_SHA)
 	docker push $(IMAGE_REPO):$(VERSION)
+	docker push $(IMAGE_REPO):sha-$(GIT_SHA)
+	@echo "pushed $(IMAGE_REPO):$(VERSION) and $(IMAGE_REPO):sha-$(GIT_SHA)"
 
 docker-logout: ## Remove registry credentials from this machine
 	docker logout $(REGISTRY)
