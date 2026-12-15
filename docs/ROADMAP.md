@@ -77,12 +77,13 @@ Status key: ⬜ not started · 🟨 in progress · ✅ done (proof linked)
 **Proof:** a green run on the self-hosted runner; the image in the registry with its semver tag. → [evidence/ex04/](evidence/ex04/)
 
 ## Ex 5: Deploy on bare metal (Vagrant)
-- ⬜ Vagrantfile (UTM on Apple Silicon); treat the box as production.
-- ⬜ Bash script with functions installs the box's dependencies.
-- ⬜ docker-compose + Makefile deploy **2 API containers + 1 Postgres + 1 Nginx** that load-balances them.
-- ⬜ API reachable on port 8080. Nginx config and deploy config committed.
+- ✅ Vagrantfile (UTM on Apple Silicon); treat the box as production. → `vagrant/Vagrantfile`
+- ✅ Bash script with functions installs the box's dependencies. → `vagrant/provision.sh`
+- ✅ docker-compose + Makefile deploy **2 API containers + 1 Postgres + 1 Nginx** that load-balances them. → `deploy/`, `make deploy`
+- ✅ API reachable on port 8080. Nginx config and deploy config committed.
+- ✅ Image source, secrets location and replica naming → [ADR-0003](adr/0003-production-box-deploy.md).
 
-**Proof:** Postman run, every endpoint 200; Nginx log showing both upstreams serving.
+**Proof:** Postman run, every endpoint 200; Nginx log showing both upstreams serving. → [evidence/ex05/](evidence/ex05/)
 
 ## Ex 6: Kubernetes cluster
 - ⬜ 3-node Minikube cluster, treated as production.
