@@ -1,4 +1,5 @@
 import os
+from typing import ClassVar
 
 from dotenv import load_dotenv
 from sqlalchemy.engine import URL
@@ -18,6 +19,9 @@ class Config:
     POSTGRES_PORT = os.getenv('POSTGRES_PORT', '5432')
 
     SQLALCHEMY_TRACK_MODIFICATIONS = False  # always good to disable
+    # Check each pooled connection before use. Without this, every connection
+    # killed by a Postgres restart fails one request with a 500 (AdminShutdown).
+    SQLALCHEMY_ENGINE_OPTIONS: ClassVar[dict] = {"pool_pre_ping": True}
     SQLALCHEMY_DATABASE_URI = URL.create(
         drivername="postgresql+psycopg",
         username=POSTGRES_USER,
