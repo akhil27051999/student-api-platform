@@ -136,7 +136,10 @@ argocd-bootstrap: helm-verify ## Install Argo CD, apply project/repo/root app, s
 	$(K) apply -f argocd/bootstrap/project.yaml -f argocd/bootstrap/repository.yaml
 	sed 's|main  # REVISION|$(ARGOCD_REVISION)  # REVISION|' argocd/bootstrap/root.yaml | $(K) apply -f -
 	$(MAKE) vault-setup
-	$(K) -n argocd wait application/root --for=jsonpath='{.status.health.status}'=Healthy --timeout=15m
+	@# root is briefly Healthy before it has created its children: wait for all
+	@# five child apps to exist, then for every app to be Healthy.
+	until [ "$$($(K) -n argocd get applications --no-headers 2>/dev/null | wc -l | tr -d ' ')" -ge 6 ]; do sleep 5; done
+	$(K) -n argocd wait applications --all --for=jsonpath='{.status.health.status}'=Healthy --timeout=15m
 	$(K) -n student-api rollout status deploy/student-api --timeout=300s
 
 # Vault comes up sealed and empty; Argo CD can't unseal it, so sync wave 0

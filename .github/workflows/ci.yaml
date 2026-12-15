@@ -22,6 +22,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      pushed: ${{ steps.push.outputs.pushed }}
+      tag: ${{ steps.push.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,9 +80,79 @@ jobs:
         run: make docker-login
 
       - name: Push image
+        id: push
         if: steps.changes.outputs.app == 'true' && github.ref == 'refs/heads/main'
-        run: make push
+        run: |
+          make push
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+          echo "tag=sha-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Log out of GHCR
         if: always() && steps.changes.outputs.app == 'true' && github.ref == 'refs/heads/main'
         run: make docker-logout
+
+  # Ex 9 release flow: a new image on main -> PR that bumps image.tag in the
+  # chart's values.yaml -> auto-merge once `ci` passes -> Argo CD syncs it.
+  # Uses a GitHub App token, not GITHUB_TOKEN: pushes and PRs made with
+  # GITHUB_TOKEN start no workflow runs, so the bump PR would never get its
+  # required `ci` check (ADR-0007). Only runs after a push to main that pushed
+  # an image; this workflow has no pull_request trigger at all.
+  bump-image-tag:
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci.outputs.pushed == 'true'
+    runs-on: [self-hosted, student-api]
+    timeout-minutes: 10
+    # One bump at a time, newest wins (the bot branch is force-pushed).
+    concurrency:
+      group: bump-image-tag
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ needs.ci.outputs.tag }}
+      VALUES: helm/student-api/values.yaml
+      BRANCH: bot/image-tag
+    steps:
+      - name: App token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Bump image.tag
+        id: bump
+        run: |
+          [ "$(grep -cE '^  tag: sha-[0-9a-f]{7}$' "$VALUES")" = 1 ] || { echo "expected exactly one image tag line in $VALUES"; exit 1; }
+          sed -i.bak -E "s/^  tag: sha-[0-9a-f]{7}$/  tag: ${TAG}/" "$VALUES" && rm -f "$VALUES.bak"
+          if git diff --quiet; then
+            echo "already at ${TAG}"; echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff; echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open PR with auto-merge
+        if: steps.bump.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+        run: |
+          user_id=$(gh api "/users/${APP_SLUG}[bot]" --jq .id)
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git commit -am "release: student-api ${TAG}" -m "Image built from ${GITHUB_SHA}."
+          git push --force origin "$BRANCH"
+          if ! gh pr view "$BRANCH" --json state --jq .state 2>/dev/null | grep -qx OPEN; then
+            gh pr create --base main --head "$BRANCH" \
+              --title "release: student-api ${TAG}" \
+              --body "Bumps \`image.tag\` in \`${VALUES}\` to \`${TAG}\` (built from ${GITHUB_SHA}). Opened by CI; merges itself when \`ci\` passes. Argo CD deploys it after the merge."
+          else
+            gh pr edit "$BRANCH" --title "release: student-api ${TAG}"
+          fi
+          gh pr merge "$BRANCH" --auto --squash
