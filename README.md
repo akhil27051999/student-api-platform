@@ -84,6 +84,22 @@ make cluster-stop / make cluster-delete
 ```
 The cluster uses a **project-local kubeconfig** (`.kube/config`, git-ignored), so it never touches `~/.kube/config` or its current context. Plain `kubectl` in your shell still points wherever it pointed before; use `make kubectl` or `export KUBECONFIG=$PWD/.kube/config`. Why: [ADR-0004](docs/adr/0004-minikube-docker-driver-calico.md).
 
+## Deploy to Kubernetes (one2n Ex 7)
+Plain manifests in [k8s/](k8s/), one per component: `namespaces`, `vault`, `external-secrets` (rendered from the pinned chart), `secrets` (SecretStore + ExternalSecret), `database`, `application`. DB credentials live in an in-cluster Vault and reach the app only through External Secrets Operator using Vault's Kubernetes auth ([ADR-0005](docs/adr/0005-k8s-secrets-vault-eso.md)).
+```bash
+make cluster-up       # Ex 6 cluster
+make k8s-deploy       # everything, in order; first run also initialises Vault (keys -> .vault/init.json)
+make k8s-status       # pods + nodes, ESO sync state
+make postman-k8s      # Postman collection via a port-forward on localhost:8081
+make k8s-port-forward # API on http://localhost:8081 until Ctrl+C
+```
+| Placement | Node label |
+|---|---|
+| API (2 replicas, init containers `wait-for-db` → `migrate`), Postgres | `type=application`, `type=database` |
+| Vault, ESO | `type=dependent_services` |
+
+**After a Vault pod restart** Vault is sealed: run `make vault-unseal`. **Keep `.vault/init.json` safe**: it's the only copy of the unseal key and root token, and it's git-ignored. `make k8s-deploy` is safe to re-run; it never rotates the DB password.
+
 ## Documentation
 - [docs/ROADMAP.md](docs/ROADMAP.md): phases, required proof for each, status
 - [docs/STRUCTURE.md](docs/STRUCTURE.md): how the docs are organized
