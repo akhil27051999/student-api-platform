@@ -8,7 +8,8 @@ IMAGE      := student-api:$(VERSION)
 IMAGE_REPO := $(REGISTRY)/akhil27051999/student-api
 HADOLINT   := hadolint/hadolint:v2.15.1
 
-.PHONY: help install test lint clean build db-start db-migrate run stop down logs ps docker-login push docker-logout
+.PHONY: help install test lint clean build db-start db-migrate run stop down logs ps docker-login push docker-logout \
+        vm-up vm-provision vm-ssh vm-halt vm-destroy deploy prod-up prod-ps prod-logs prod-stop prod-down postman-prod
 
 help: ## List targets
 	@grep -E '^[a-z.-]+:.*## ' Makefile | awk -F':.*## ' '{printf "%-14s %s\n", $$1, $$2}'
@@ -43,6 +44,51 @@ stop: ## Stop the stack, keep the data
 
 down: ## Remove the stack AND the DB volume
 	$(COMPOSE) down -v
+
+# ---------- production box (one2n Ex 5) ----------
+# vm-* and deploy run on the Mac; prod-* run on the box (from /srv/student-api).
+PROD_ENV     ?= /etc/student-api/prod.env
+PROD_COMPOSE := ENV_FILE=$(PROD_ENV) docker compose -f deploy/docker-compose.prod.yaml --env-file $(PROD_ENV)
+VAGRANT      := cd vagrant && vagrant
+
+vm-up: ## [Mac] Create/boot the box (provisions on first run)
+	$(VAGRANT) up --provider=utm
+
+vm-provision: ## [Mac] Re-run vagrant/provision.sh on the box
+	$(VAGRANT) provision
+
+vm-ssh: ## [Mac] Shell on the box
+	$(VAGRANT) ssh
+
+vm-halt: ## [Mac] Shut the box down, keep it
+	$(VAGRANT) halt
+
+vm-destroy: ## [Mac] Delete the box and its disk
+	$(VAGRANT) destroy -f
+
+deploy: ## [Mac] Deploy/update the prod stack on the box
+	$(VAGRANT) ssh -c 'cd /srv/student-api && make prod-up'
+
+prod-up: ## [box] Pull images, migrate, start 2 APIs + Nginx on :8080
+	@test -r $(PROD_ENV) || { echo "missing $(PROD_ENV): create it from deploy/.env.prod.example (root:docker 0640)"; exit 1; }
+	$(PROD_COMPOSE) pull --quiet
+	$(PROD_COMPOSE) up -d --wait --remove-orphans
+	@curl -sf localhost:8080/healthcheck >/dev/null && echo "prod ready: http://localhost:8080"
+
+prod-ps: ## [box] Show prod stack status
+	$(PROD_COMPOSE) ps -a
+
+prod-logs: ## [box] Follow Nginx logs (shows which API served each request)
+	$(PROD_COMPOSE) logs -f nginx
+
+prod-stop: ## [box] Stop the prod stack, keep the data
+	$(PROD_COMPOSE) stop
+
+prod-down: ## [box] Remove the prod stack AND the DB volume
+	$(PROD_COMPOSE) down -v
+
+postman-prod: ## [Mac] Run the Postman collection against the box on :8080
+	npx newman run postman/student-api.postman_collection.json --env-var baseUrl=http://127.0.0.1:8080 --color off
 
 # ---------- CI ----------
 lint: install ## Lint Python (ruff) and Dockerfile (hadolint)
