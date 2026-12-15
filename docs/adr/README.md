@@ -10,9 +10,9 @@ One decision per file: `NNNN-short-slug.md`, created from [../templates/adr.md](
 | [0004](0004-minikube-docker-driver-calico.md) | Minikube: Docker driver on Colima 10 GiB, Calico CNI, project-local kubeconfig | Accepted | 2026-12-15 |
 | [0005](0005-k8s-secrets-vault-eso.md) | In-cluster Vault (standalone, file storage) + ESO with Kubernetes auth; ESO vendored via helm template | Accepted | 2026-12-15 |
 | [0006](0006-helm-cnpg-local-path.md) | Helm: own API chart, CloudNativePG for Postgres, vendored chart archives, local-path storage | Accepted | 2026-12-16 |
+| [0007](0007-argocd-gitops-release-flow.md) | Argo CD app of apps over vendored charts; CI tag bump via auto-merged PR from a GitHub App | Accepted | 2026-12-16 |
 
 Decisions coming up in the roadmap:
 - Migrations: where and when they run (phase 1/3/4)
 - Local cluster and CNI: kind vs Minikube, Calico vs Cilium (phase 3)
-- Image tag promotion via PR (phase 2/4)
 - Secrets: Vault + ESO vs Sealed Secrets / SOPS (phase 6)

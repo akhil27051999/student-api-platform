@@ -49,7 +49,7 @@ is_sealed()      { [ "$(status_json | jq -r .sealed)" != false ]; }
 require() {
   local t
   for t in kubectl jq; do command -v "$t" >/dev/null 2>&1 || die "$t not found"; done
-  kc get pod vault-0 >/dev/null 2>&1 || die "vault-0 not found: install the vault Helm release first (make helm-deploy)"
+  kc get pod vault-0 >/dev/null 2>&1 || die "vault-0 not found: bootstrap Argo CD first (make argocd-bootstrap)"
   kc wait --for=jsonpath='{.status.phase}'=Running pod/vault-0 --timeout=120s >/dev/null
 }
 

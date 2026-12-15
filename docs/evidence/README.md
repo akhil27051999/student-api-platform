@@ -80,7 +80,7 @@ Status key: ⬜ not captured · ✅ captured (linked)
 ## Ex 9: ArgoCD
 | # | Proves | Type | File |
 |---|---|---|---|
-| ⬜ | Apps Synced + Healthy | screenshot | `ex09/01-argocd.png` |
+| ✅ | Fresh cluster → all apps Synced + Healthy; declarative project/repo/apps; self-heal | text | [`ex09/01-argocd.md`](ex09/01-argocd.md) |
 | ⬜ | Merge → CI → tag bump → sync → new pods (timestamps) | text | `ex09/02-release-flow.md` |
 
 ## Ex 10: Observability stack

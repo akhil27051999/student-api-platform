@@ -84,27 +84,33 @@ make cluster-stop / make cluster-delete
 ```
 The cluster uses a **project-local kubeconfig** (`.kube/config`, git-ignored), so it never touches `~/.kube/config` or its current context. Plain `kubectl` in your shell still points wherever it pointed before; use `make kubectl` or `export KUBECONFIG=$PWD/.kube/config`. Why: [ADR-0004](docs/adr/0004-minikube-docker-driver-calico.md).
 
-## Deploy to Kubernetes with Helm (one2n Ex 8)
-Five Helm releases. The API uses its own chart in [helm/student-api/](helm/student-api/). Postgres, Vault and External Secrets use community charts, vendored as archives in [helm/vendor/](helm/vendor/) (checksums in `SHA256SUMS`), and each one's settings are in [helm/values/](helm/values/). DB credentials live in an in-cluster Vault and reach the app and Postgres only through External Secrets Operator, which logs in with Vault's Kubernetes auth ([ADR-0005](docs/adr/0005-k8s-secrets-vault-eso.md)). Postgres runs on CloudNativePG ([ADR-0006](docs/adr/0006-helm-cnpg-local-path.md)).
+## Deploy to Kubernetes: Helm charts (Ex 8) via Argo CD (Ex 9)
+Argo CD deploys the stack from this repo. Its only hand-applied piece is [argocd/bootstrap/](argocd/bootstrap/): an AppProject, the repository Secret, and the `root` Application. `root` renders [argocd/apps/](argocd/apps/), one Application per component, ordered by sync waves, all with auto-sync, prune and self-heal ([ADR-0007](docs/adr/0007-argocd-gitops-release-flow.md)).
+
+The API has its own chart in [helm/student-api/](helm/student-api/). Vault, External Secrets and Postgres use community charts. Those are vendored in [helm/vendor/](helm/vendor/) as checksummed archives, unpacked next to them for Argo CD, with this repo's settings in [helm/values/](helm/values/).
+
+DB credentials live in an in-cluster Vault. They reach the app and Postgres only through External Secrets Operator, which logs in with Vault's Kubernetes auth ([ADR-0005](docs/adr/0005-k8s-secrets-vault-eso.md)). Postgres runs on CloudNativePG ([ADR-0006](docs/adr/0006-helm-cnpg-local-path.md)).
 ```bash
-make cluster-up       # Ex 6 cluster (also sets local-path as the default StorageClass)
-make helm-deploy      # verify chart checksums, then install/upgrade all releases in order;
-                      # first run also initialises Vault (keys -> .vault/init.json)
-make helm-status      # helm list -A, pods + nodes, ESO sync, Postgres cluster state
-make postman-k8s      # Postman collection via a port-forward on localhost:8081
-make k8s-port-forward # API on http://localhost:8081 until Ctrl+C
+make cluster-up         # Ex 6 cluster (also sets local-path as the default StorageClass)
+make argocd-bootstrap   # verify vendored charts, install Argo CD, apply project/repo/root,
+                        # set up Vault (first run: keys -> .vault/init.json), wait for all apps Healthy
+make argocd-status      # applications (wave, sync, health, revision) + pods with their node
+make argocd-ui          # UI on http://localhost:8443, prints the admin password
+make postman-k8s        # Postman collection via a port-forward on localhost:8081
+make k8s-port-forward   # API on http://localhost:8081 until Ctrl+C
 ```
-| Release | Chart | Namespace | Node label |
-|---|---|---|---|
-| `vault` | `hashicorp/vault` 0.35.0 | `vault` | `type=dependent_services` |
-| `external-secrets` | `external-secrets` 2.15.0 | `external-secrets` | `type=dependent_services` |
-| `cnpg` | `cnpg/cloudnative-pg` 0.30.0 (operator) | `cnpg-system` | `type=dependent_services` |
-| `student-api` | own chart (API ×2, init containers `wait-for-db` → `migrate`, Service, SecretStore, ExternalSecret) | `student-api` | `type=application` |
-| `postgres` | `cnpg/cluster` 0.9.0 (Postgres 18, service `postgres-cluster-rw`) | `student-api` | `type=database` |
+| Wave | Application | Chart | Namespace | Node label |
+|---|---|---|---|---|
+| 0 | `vault` | `hashicorp/vault` 0.35.0 | `vault` | `type=dependent_services` |
+| 1 | `external-secrets` | `external-secrets` 2.15.0 | `external-secrets` | `type=dependent_services` |
+| 1 | `cnpg` | `cnpg/cloudnative-pg` 0.30.0 (operator) | `cnpg-system` | `type=dependent_services` |
+| 2 | `student-api` | own chart (API ×2, init containers `wait-for-db` → `migrate`, Service, SecretStore, ExternalSecret) | `student-api` | `type=application` |
+| 2 | `postgres` | `cnpg/cluster` 0.9.0 (Postgres 18, service `postgres-cluster-rw`) | `student-api` | `type=database` |
+| | Argo CD itself | `argo/argo-cd` 10.20.12, installed by Helm in the bootstrap | `argocd` | `type=dependent_services` |
 
-The order matters, and `make helm-deploy` enforces it. Vault must be unsealed before ESO can sync. The `student-api` release creates the Secret that Postgres's `initdb` reads, so it goes before `postgres`. Override the API image with `--set image.tag=sha-<commit>` (see [helm/student-api/values.yaml](helm/student-api/values.yaml)).
+**Releasing.** Merge an app change to `main`, and CI builds and pushes `ghcr.io/…/student-api:sha-<commit>`. The `bump-image-tag` job then opens a PR setting `image.tag` in [helm/student-api/values.yaml](helm/student-api/values.yaml). The PR merges itself when `ci` passes, and Argo CD rolls the API within ~3 minutes. Don't edit the cluster by hand: Argo CD reverts drift. Change Git instead.
 
-**After a Vault pod restart** Vault is sealed: run `make vault-unseal`. **Keep `.vault/init.json` safe**: it's the only copy of the unseal key and root token, and it's git-ignored. `make helm-deploy` is safe to re-run, and it never rotates the DB password. The plain Ex 7 manifests this replaced are preserved at tag [`ex07`](https://github.com/akhil27051999/student-api-platform/tree/ex07/k8s).
+**Vault is sealed** after every Vault pod restart, and Argo CD shows `vault` as Progressing until you run `make vault-unseal` (or `make vault-setup`). **Keep `.vault/init.json` safe**: it's the only copy of the unseal key and root token, and it's git-ignored. To test a branch before merging, use `make argocd-bootstrap ARGOCD_REVISION=<branch>`; run it again without the variable afterwards. The plain Ex 7 manifests are preserved at tag [`ex07`](https://github.com/akhil27051999/student-api-platform/tree/ex07/k8s), and the Helm-only flow at tag [`ex08`](https://github.com/akhil27051999/student-api-platform/tree/ex08).
 
 ## Documentation
 - [docs/ROADMAP.md](docs/ROADMAP.md): phases, required proof for each, status

@@ -12,7 +12,7 @@ HADOLINT   := hadolint/hadolint:v2.15.1
 .PHONY: help install test lint clean build db-start db-migrate run stop down logs ps docker-login push docker-logout \
         vm-up vm-provision vm-ssh vm-halt vm-destroy deploy prod-up prod-ps prod-logs prod-stop prod-down postman-prod \
         cluster-up cluster-status cluster-stop cluster-delete kubectl \
-        helm-verify helm-deploy helm-status helm-lint vault-unseal k8s-port-forward postman-k8s
+        helm-verify helm-lint argocd-bootstrap vault-setup argocd-status argocd-ui vault-unseal k8s-port-forward postman-k8s
 
 help: ## List targets
 	@grep -E '^[a-z0-9.-]+:.*## ' Makefile | awk -F':.*## ' '{printf "%-14s %s\n", $$1, $$2}'
@@ -113,42 +113,49 @@ cluster-delete: ## Delete the cluster
 kubectl: ## kubectl against this project's cluster only: make kubectl ARGS="get pods -A"
 	kubectl --context $(KUBE_CONTEXT) $(ARGS)
 
-# ---------- Helm releases (one2n Ex 8) ----------
-# Charts are vendored in helm/vendor (checksums in SHA256SUMS): no helm repo
-# add, no network fetch at deploy time. Release order matters; see ADR-0006.
+# ---------- GitOps: Argo CD (one2n Ex 9) ----------
+# Argo CD is the only thing installed with Helm by hand; it then deploys the
+# stack from Git (argocd/ -> helm/). Charts are vendored in helm/vendor:
+# .tgz + SHA256SUMS, unpacked next to them for Argo CD. ADR-0006, ADR-0007.
 K := kubectl --context $(KUBE_CONTEXT)
 H := helm --kube-context $(KUBE_CONTEXT)
 K8S_LOCAL_PORT ?= 8081
+ARGOCD_LOCAL_PORT ?= 8443
+ARGOCD_REVISION ?= main
 
-helm-verify: ## Check vendored chart archives against helm/vendor/SHA256SUMS
-	cd helm/vendor && shasum -a 256 -c SHA256SUMS
+helm-verify: ## Check vendored charts: archives vs SHA256SUMS, unpacked dirs vs archives
+	scripts/verify-vendor.sh
 
-helm-deploy: helm-verify ## Install/upgrade all releases in order: Vault (+setup), ESO, CNPG, app, Postgres
-	$(H) upgrade --install vault helm/vendor/vault-0.35.0.tgz -n vault --create-namespace -f helm/values/vault.yaml
-	$(K) -n vault wait pod/vault-0 --for=jsonpath='{.status.containerStatuses[0].started}'=true --timeout=180s
-	scripts/vault.sh setup
-	$(H) upgrade --install external-secrets helm/vendor/external-secrets-2.15.0.tgz -n external-secrets --create-namespace \
-	  -f helm/values/external-secrets.yaml --wait --timeout 5m
-	$(H) upgrade --install cnpg helm/vendor/cloudnative-pg-0.30.0.tgz -n cnpg-system --create-namespace \
-	  -f helm/values/cnpg-operator.yaml --wait --timeout 5m
-	# App before Postgres: its ExternalSecret creates the Secret CNPG's initdb needs.
-	# No --wait: the pods sit in wait-for-db until Postgres is up.
-	$(H) upgrade --install student-api helm/student-api -n student-api --create-namespace
-	$(K) -n student-api wait externalsecret/student-api-db --for=condition=Ready --timeout=120s
-	$(H) upgrade --install postgres helm/vendor/cluster-0.9.0.tgz -n student-api -f helm/values/postgres.yaml
-	$(K) -n student-api wait cluster.postgresql.cnpg.io/postgres-cluster --for=condition=Ready --timeout=300s
+helm-lint: ## Lint the student-api chart and the app-of-apps chart
+	helm lint helm/student-api
+	helm lint argocd/apps
+
+argocd-bootstrap: helm-verify ## Install Argo CD, apply project/repo/root app, set up Vault, wait for the stack
+	$(H) upgrade --install argocd helm/vendor/argo-cd-10.20.12.tgz -n argocd --create-namespace \
+	  -f helm/values/argocd.yaml --wait --timeout 5m
+	$(K) apply -f argocd/bootstrap/project.yaml -f argocd/bootstrap/repository.yaml
+	sed 's|main  # REVISION|$(ARGOCD_REVISION)  # REVISION|' argocd/bootstrap/root.yaml | $(K) apply -f -
+	$(MAKE) vault-setup
+	@# root is briefly Healthy before it has created its children: wait for all
+	@# five child apps to exist, then for every app to be Healthy.
+	until [ "$$($(K) -n argocd get applications --no-headers 2>/dev/null | wc -l | tr -d ' ')" -ge 6 ]; do sleep 5; done
+	$(K) -n argocd wait applications --all --for=jsonpath='{.status.health.status}'=Healthy --timeout=15m
 	$(K) -n student-api rollout status deploy/student-api --timeout=300s
 
-helm-status: ## Releases, pods with their node, ESO sync and Postgres cluster state
-	$(H) list -A
-	$(K) get pods -n student-api -o wide
-	$(K) get pods -n vault -o wide
-	$(K) get pods -n external-secrets -o wide
-	$(K) get pods -n cnpg-system -o wide
-	$(K) -n student-api get secretstore,externalsecret,cluster
+# Vault comes up sealed and empty; Argo CD can't unseal it, so sync wave 0
+# stays Progressing until this runs. Idempotent.
+vault-setup: ## Wait for vault-0, then init (first time) / unseal / configure / seed
+	until $(K) -n vault get pod vault-0 >/dev/null 2>&1; do sleep 5; done
+	$(K) -n vault wait pod/vault-0 --for=jsonpath='{.status.containerStatuses[0].started}'=true --timeout=300s
+	scripts/vault.sh setup
 
-helm-lint: ## Lint the student-api chart
-	helm lint helm/student-api
+argocd-status: ## Argo CD applications (sync + health), pods with their node
+	$(K) -n argocd get applications -o custom-columns='APP:.metadata.name,WAVE:.metadata.annotations.argocd\.argoproj\.io/sync-wave,SYNC:.status.sync.status,HEALTH:.status.health.status,REVISION:.status.sync.revision'
+	$(K) get pods -A -o wide | grep -E '^(NAMESPACE|argocd|vault|external-secrets|cnpg-system|student-api) '
+
+argocd-ui: ## Argo CD UI on http://localhost:8443 (user admin; prints the initial password)
+	@$(K) -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo "  <- admin password"
+	$(K) -n argocd port-forward svc/argocd-server $(ARGOCD_LOCAL_PORT):80
 
 vault-unseal: ## Unseal Vault after its pod restarts (keys in .vault/init.json)
 	scripts/vault.sh unseal

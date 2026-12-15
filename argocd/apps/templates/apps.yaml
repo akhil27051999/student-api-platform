@@ -1,0 +1,21 @@
+{{- $webhookCA := list
+      (dict "group" "admissionregistration.k8s.io" "kind" "ValidatingWebhookConfiguration" "jqPathExpressions" (list ".webhooks[]?.clientConfig.caBundle"))
+      (dict "group" "admissionregistration.k8s.io" "kind" "MutatingWebhookConfiguration" "jqPathExpressions" (list ".webhooks[]?.clientConfig.caBundle"))
+      (dict "group" "apiextensions.k8s.io" "kind" "CustomResourceDefinition" "jqPathExpressions" (list ".spec.conversion.webhook.clientConfig.caBundle")) }}
+{{- $apps := list
+      (dict "name" "vault" "wave" 0 "namespace" "vault"
+            "path" "helm/vendor/vault-0.35.0" "valueFiles" (list "../../values/vault.yaml"))
+      (dict "name" "external-secrets" "wave" 1 "namespace" "external-secrets"
+            "path" "helm/vendor/external-secrets-2.15.0" "valueFiles" (list "../../values/external-secrets.yaml")
+            "ignoreDifferences" $webhookCA)
+      (dict "name" "cnpg" "wave" 1 "namespace" "cnpg-system"
+            "path" "helm/vendor/cloudnative-pg-0.30.0" "valueFiles" (list "../../values/cnpg-operator.yaml")
+            "ignoreDifferences" $webhookCA)
+      (dict "name" "student-api" "wave" 2 "namespace" "student-api"
+            "path" "helm/student-api")
+      (dict "name" "postgres" "wave" 2 "namespace" "student-api"
+            "path" "helm/vendor/cluster-0.9.0" "valueFiles" (list "../../values/postgres.yaml")) }}
+{{- range $apps }}
+---
+{{ include "apps.application" (merge (dict "root" $) .) }}
+{{- end }}
