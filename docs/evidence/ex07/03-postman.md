@@ -83,3 +83,20 @@ API log for that request:
 psycopg.errors.AdminShutdown: terminating connection due to administrator command
 ```
 Cause: SQLAlchemy keeps pooled connections and the app doesn't check them before use (`pool_pre_ping` is off), so each connection killed by the Postgres restart fails one request. The run above was taken after `kubectl rollout restart deploy/student-api` (fresh connections). The fix is an app change (`SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}`), tracked as a follow-up because it needs a new image; it affects the Ex 3 and Ex 5 stacks too.
+
+## Follow-up: fixed in PR #15, verified on the cluster (2026-12-15)
+`pool_pre_ping` enabled in `app/config.py` (PR #15, image `sha-24e61c8`); the manifests now pin that image. Same test on the cluster: warm up both replicas, delete `postgres-0`, wait for Ready, then 10 requests through the Service from a pod inside the cluster:
+```text
+# API image: ghcr.io/akhil27051999/student-api:sha-24e61c8
+# warm-up: 10 requests through the Service (both replicas, open pooled connections)
+    10 200
+$ kubectl -n student-api delete pod postgres-0
+pod "postgres-0" deleted from student-api namespace
+pod/postgres-0 condition met
+# after the Postgres restart: 10 requests through the Service (status code counts)
+     9 200
+     1 500
+$ kubectl -n student-api logs -l app.kubernetes.io/name=student-api --since=3m | grep -c AdminShutdown
+0
+```
+No more `AdminShutdown`: dead pooled connections are detected and replaced. The one remaining 500 is a different error, `connection refused` to the Postgres Service IP at 18:22:03.93, under a second after `postgres-0` turned Ready (18:22:03): the Service wasn't routing to the new pod yet. That's a short real outage of the DB right after a restart, and the API answers it with 500 rather than retrying or returning 503. Handling DB unavailability gracefully is a Part B (B6) item, not a pooling bug.
