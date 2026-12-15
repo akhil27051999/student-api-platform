@@ -67,9 +67,9 @@ Status key: ⬜ not captured · ✅ captured (linked)
 ## Ex 7: Kubernetes manifests
 | # | Proves | Type | File |
 |---|---|---|---|
-| ⬜ | Pods on the expected nodes; init container ran migrations | text | `ex07/01-placement.md` |
-| ⬜ | ExternalSecret Ready via Vault Kubernetes auth | text | `ex07/02-eso-vault.md` |
-| ⬜ | Postman run against the cluster, all 200 | text | `ex07/03-postman.md` |
+| ✅ | Pods on the expected nodes; init container ran migrations | text | [`ex07/01-placement.md`](ex07/01-placement.md) |
+| ✅ | ExternalSecret Ready via Vault Kubernetes auth; Vault restart + unseal | text | [`ex07/02-eso-vault.md`](ex07/02-eso-vault.md) |
+| ✅ | Postman run against the cluster (9/9), plus the pool_pre_ping finding | text | [`ex07/03-postman.md`](ex07/03-postman.md) |
 
 ## Ex 8: Helm
 | # | Proves | Type | File |

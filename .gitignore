@@ -11,3 +11,6 @@ deploy/.env.prod
 
 # Project-local kubeconfig (never ~/.kube/config)
 .kube/
+
+# Vault init output (unseal key, root token): local only
+.vault/

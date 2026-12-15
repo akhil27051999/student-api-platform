@@ -93,14 +93,14 @@ Status key: ⬜ not started · 🟨 in progress · ✅ done (proof linked)
 **Proof:** `kubectl get nodes --show-labels`. → [evidence/ex06/](evidence/ex06/)
 
 ## Ex 7: Deploy to Kubernetes (plain manifests)
-- ⬜ One manifest file per component (`application.yml`, `database.yml`, …) in a clear directory layout.
-- ⬜ App + DB in the `student-api` namespace; others in their own namespaces, pinned to the right node.
-- ⬜ DB migrations run as an **init container** before the app starts.
-- ⬜ ConfigMap for env vars; DB credentials via **External Secrets Operator** backed by **Vault** running in the cluster.
-- ⬜ Use Vault's **Kubernetes auth** for ESO, not a static token (v1 used a token). It's one extra step now; doing it later means redoing the whole secrets setup.
-- ⬜ API exposed through a Service. README: how to deploy.
+- ✅ One manifest file per component (`application.yml`, `database.yml`, …) in a clear directory layout. → `k8s/`
+- ✅ App + DB in the `student-api` namespace; others in their own namespaces, pinned to the right node.
+- ✅ DB migrations run as an **init container** before the app starts.
+- ✅ ConfigMap for env vars; DB credentials via **External Secrets Operator** backed by **Vault** running in the cluster.
+- ✅ Use Vault's **Kubernetes auth** for ESO, not a static token (v1 used a token). → [ADR-0005](adr/0005-k8s-secrets-vault-eso.md)
+- ✅ API exposed through a Service. README: how to deploy.
 
-**Proof:** Postman run against the cluster, all 200; `kubectl get externalsecret` Ready; pods on the expected nodes.
+**Proof:** Postman run against the cluster, all 200; `kubectl get externalsecret` Ready; pods on the expected nodes. → [evidence/ex07/](evidence/ex07/)
 
 ## Ex 8: Helm charts
 - ⬜ Own chart for the API; community charts for Postgres and Vault, vendored under `helm/`.
