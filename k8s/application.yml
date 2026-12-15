@@ -70,7 +70,7 @@ spec:
         # transaction fails, the init container restarts and then finds
         # nothing to do. Moving this to a PreSync Job removes the race (B3).
         - name: migrate
-          image: ghcr.io/akhil27051999/student-api:sha-f9c4f6e
+          image: ghcr.io/akhil27051999/student-api:sha-24e61c8
           command: ["flask", "--app", "app", "db", "upgrade"]
           envFrom: &app-env
             - configMapRef:
@@ -80,7 +80,7 @@ spec:
           securityContext: *container-security
       containers:
         - name: api
-          image: ghcr.io/akhil27051999/student-api:sha-f9c4f6e
+          image: ghcr.io/akhil27051999/student-api:sha-24e61c8
           envFrom: *app-env
           ports:
             - name: http
