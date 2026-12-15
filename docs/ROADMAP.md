@@ -113,13 +113,13 @@ Status key: ⬜ not started · 🟨 in progress · ✅ done (proof linked)
 - ✅ ArgoCD in the `argocd` namespace on the `dependent_services` node. → `make argocd-bootstrap`, `helm/values/argocd.yaml`
 - ✅ Applications and repo secrets created declaratively (manifests in Git), not by clicking in the UI. → `argocd/bootstrap/`, `argocd/apps/` (app of apps, sync waves)
 - ✅ ArgoCD treats the Helm charts and values files as the source of truth; auto-sync on. (prune + self-heal)
-- ⬜ CI job on the self-hosted runner updates the image tag in `values.yaml` and commits it. → `bump-image-tag` in `ci.yaml` (written; proven by evidence 02)
+- ✅ CI job on the self-hosted runner updates the image tag in `values.yaml` and commits it. → `bump-image-tag` in `ci.yaml`, via auto-merged PR (first one: #19)
 - ✅ **Decision → ADR:** (a), with a GitHub App token, because `GITHUB_TOKEN` PRs start no `ci` run → [ADR-0007](adr/0007-argocd-gitops-release-flow.md). The ruleset on `main` blocks direct pushes, including CI's tag-bump commit. Choose one and write down why:
   - (a) the job opens a PR that auto-merges once checks pass (keeps the PR trail; recommended), or
   - (b) a ruleset bypass for the Actions bot.
 - ✅ The tag-bump job must not run on `pull_request` events. (the workflow has no `pull_request` trigger; the job also requires `push` to `main`)
 
-**Proof:** merge a change → CI → tag bump → ArgoCD sync → new pods on the new image (timestamps).
+**Proof:** merge a change → CI → tag bump → ArgoCD sync → new pods on the new image (timestamps). → [evidence/ex09/](evidence/ex09/)
 
 ## Ex 10: Observability stack
 - ⬜ Prometheus, Loki, Grafana in the `observability` namespace on the `dependent_services` node.
