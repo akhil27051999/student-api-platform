@@ -20,6 +20,11 @@ K8S_VERSION="${K8S_VERSION:-v1.35.1}"
 NODES=3
 NODE_CPUS="${NODE_CPUS:-2}"
 NODE_MEMORY="${NODE_MEMORY:-3g}"
+# Each node is a 3 GiB Docker container, but the kubelet reads the whole Colima
+# VM (~9.7 GiB) and would advertise that as allocatable: the scheduler then
+# overcommits and the kernel OOM-kills pods instead (Vault, in Ex 10). Reserving
+# the difference makes allocatable ~2.6 GiB per node. ADR-0008.
+KUBELET_RESERVED="${KUBELET_RESERVED:-kubelet.system-reserved=memory=7200Mi}"
 
 # Node -> one2n label. Minikube names nodes <profile>, <profile>-m02, <profile>-m03.
 # (A function, not an associative array: macOS ships bash 3.2.)
@@ -53,7 +58,7 @@ create_or_start() {
   mkdir -p "$(dirname "$KUBECONFIG")"
   if cluster_exists; then
     log "cluster $PROFILE exists: starting"
-    minikube start -p "$PROFILE"
+    minikube start -p "$PROFILE" --extra-config="$KUBELET_RESERVED"
     return
   fi
   log "creating $PROFILE: $NODES nodes x ${NODE_CPUS} CPU / ${NODE_MEMORY}, Kubernetes $K8S_VERSION, Calico"
@@ -63,6 +68,7 @@ create_or_start() {
     --cpus="$NODE_CPUS" \
     --memory="$NODE_MEMORY" \
     --kubernetes-version="$K8S_VERSION" \
+    --extra-config="$KUBELET_RESERVED" \
     --cni=calico
 }
 
