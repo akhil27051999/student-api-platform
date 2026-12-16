@@ -8,8 +8,12 @@ controller:
   nodeSelector: {type: application}
 
 alloy:
+  # Minikube's runtime is Docker: /var/log/pods/.../0.log are symlinks into
+  # /var/lib/docker/containers/, so both paths must be mounted, and the lines
+  # are Docker JSON (stage.docker below), not CRI. Found when Loki stayed empty.
   mounts:
-    varlog: true          # /var/log/pods, where the kubelet writes container logs
+    varlog: true
+    dockercontainers: true
   resources:
     requests: {cpu: 20m, memory: 64Mi}
     limits: {memory: 192Mi}
@@ -63,9 +67,9 @@ alloy:
         forward_to = [loki.process.app.receiver]
       }
 
-      // Container runtime log format (CRI) -> plain line + stream label.
+      // Docker JSON log line -> plain line + stream label + original timestamp.
       loki.process "app" {
-        stage.cri {}
+        stage.docker {}
         forward_to = [loki.write.default.receiver]
       }
 
