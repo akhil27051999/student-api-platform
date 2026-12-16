@@ -12,9 +12,12 @@ server:
     tag: "2.2.2"
   nodeSelector:
     type: dependent_services
+  # 256Mi got Vault OOM-killed in Ex 10: the pod's cgroup also holds the
+  # `vault status` readiness-probe processes, which pile up when the node is
+  # slow, plus page cache for the file storage. ADR-0008.
   resources:
     requests: {cpu: 50m, memory: 128Mi}
-    limits: {memory: 256Mi}
+    limits: {memory: 384Mi}
   authDelegator:
     enabled: true         # TokenReview for Vault's Kubernetes auth
   dataStorage:
