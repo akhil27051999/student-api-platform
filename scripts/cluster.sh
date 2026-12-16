@@ -72,6 +72,20 @@ create_or_start() {
     --cni=calico
 }
 
+# On an existing cluster, `minikube start --extra-config` writes the flag into
+# the kubelet unit but the running kubelet keeps the old allocatable (seen in
+# Ex 10). Restart any kubelet still advertising more than 3 GiB.
+apply_kubelet_reserved() {
+  local node alloc
+  for node in "$PROFILE" "$PROFILE-m02" "$PROFILE-m03"; do
+    alloc=$(kc get node "$node" -o jsonpath='{.status.allocatable.memory}')
+    if [ "${alloc%Ki}" -gt 3145728 ]; then
+      log "kubelet on $node advertises $alloc: restarting it to apply $KUBELET_RESERVED"
+      minikube -p "$PROFILE" ssh -n "$node" -- sudo systemctl restart kubelet
+    fi
+  done
+}
+
 label_nodes() {
   local node
   for node in "$PROFILE" "$PROFILE-m02" "$PROFILE-m03"; do
@@ -102,7 +116,7 @@ status() {
 
 main() {
   case "${1:-}" in
-    up)     require_tools; create_or_start; wait_ready; label_nodes; storage; status ;;
+    up)     require_tools; create_or_start; wait_ready; apply_kubelet_reserved; wait_ready; label_nodes; storage; status ;;
     status) status ;;
     stop)   minikube stop -p "$PROFILE" ;;
     delete) minikube delete -p "$PROFILE" ;;
