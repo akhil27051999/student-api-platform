@@ -14,7 +14,17 @@
       (dict "name" "student-api" "wave" 2 "namespace" "student-api"
             "path" "helm/student-api")
       (dict "name" "postgres" "wave" 2 "namespace" "student-api"
-            "path" "helm/vendor/cluster-0.9.0" "valueFiles" (list "../../values/postgres.yaml")) }}
+            "path" "helm/vendor/cluster-0.9.0" "valueFiles" (list "../../values/postgres.yaml"))
+      (dict "name" "prometheus-crds" "wave" 1 "namespace" "observability"
+            "path" "helm/vendor/kube-prometheus-stack-96.3.0/charts/crds")
+      (dict "name" "kube-prometheus-stack" "wave" 3 "namespace" "observability"
+            "path" "helm/vendor/kube-prometheus-stack-96.3.0" "valueFiles" (list "../../values/kube-prometheus-stack.yaml"))
+      (dict "name" "loki" "wave" 3 "namespace" "observability"
+            "path" "helm/vendor/loki-7.7.0" "valueFiles" (list "../../values/loki.yaml"))
+      (dict "name" "alloy" "wave" 3 "namespace" "observability"
+            "path" "helm/vendor/alloy-1.17.0" "valueFiles" (list "../../values/alloy.yaml"))
+      (dict "name" "blackbox-exporter" "wave" 3 "namespace" "observability"
+            "path" "helm/vendor/prometheus-blackbox-exporter-12.1.1" "valueFiles" (list "../../values/blackbox-exporter.yaml")) }}
 {{- range $apps }}
 ---
 {{ include "apps.application" (merge (dict "root" $) .) }}

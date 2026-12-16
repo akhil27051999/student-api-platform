@@ -1,8 +1,9 @@
 {{/*
 One child Application. Sync waves order the stack; the root app waits for
 each wave to be Healthy (health check for Applications in helm/values/argocd.yaml):
-  0 vault -> (manual: make vault-setup) -> 1 external-secrets, cnpg
-  -> 2 student-api, postgres
+  0 vault -> (manual: make vault-setup) -> 1 external-secrets, cnpg, prometheus-crds
+  -> 2 student-api, postgres (its PodMonitor needs the CRDs from wave 1)
+  -> 3 kube-prometheus-stack, loki, alloy, blackbox-exporter
 */}}
 {{- define "apps.application" -}}
 apiVersion: argoproj.io/v1alpha1

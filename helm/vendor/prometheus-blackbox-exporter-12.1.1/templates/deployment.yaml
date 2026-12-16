@@ -1,0 +1,41 @@
+{{- if (eq .Values.kind "Deployment") }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ template "prometheus-blackbox-exporter.fullname" . }}
+  namespace: {{ template "prometheus-blackbox-exporter.namespace" . }}
+  labels:
+    {{- include "prometheus-blackbox-exporter.labels" . | nindent 4 }}
+  {{- with .Values.deploymentAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  replicas: {{ .Values.replicas }}
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
+  selector:
+    matchLabels:
+      {{- include "prometheus-blackbox-exporter.selectorLabels" . | nindent 6 }}
+  strategy:
+{{ toYaml .Values.strategy | indent 4 }}
+  template:
+    metadata:
+      labels:
+        {{- include "prometheus-blackbox-exporter.podLabels" . | nindent 8 }}
+      {{- $rollOnConfigChange := not (or .Values.configReloader.enabled .Values.configAutoReload.enabled) }}
+      {{- $webConfigChecksum := include "prometheus-blackbox-exporter.webConfigurationChecksum" . }}
+      {{- if or $rollOnConfigChange .Values.podAnnotations $webConfigChecksum }}
+      annotations:
+        {{- if $rollOnConfigChange }}
+        checksum/config: {{ toYaml .Values.config | sha256sum }}
+        {{- end }}
+        {{- with $webConfigChecksum }}
+        checksum/web-config: {{ . }}
+        {{- end }}
+        {{- if .Values.podAnnotations }}
+{{ toYaml .Values.podAnnotations | indent 8 }}
+        {{- end }}
+      {{- end }}
+    spec:
+    {{- include "prometheus-blackbox-exporter.podSpec" . | nindent 6 }}
+{{- end }}

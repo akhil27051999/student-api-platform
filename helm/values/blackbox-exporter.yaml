@@ -1,0 +1,31 @@
+# prometheus-community/prometheus-blackbox-exporter 12.1.1 (v0.30.0), release
+# "blackbox-exporter" in namespace observability. Probes internal endpoints over
+# HTTP; one ServiceMonitor per target (probe_success in Prometheus).
+nodeSelector: {type: dependent_services}
+resources:
+  requests: {cpu: 10m, memory: 16Mi}
+  limits: {memory: 64Mi}
+
+config:
+  modules:
+    http_2xx:
+      prober: http
+      timeout: 5s
+      http:
+        valid_status_codes: []   # 2xx
+        preferred_ip_protocol: ip4
+
+serviceMonitor:
+  enabled: true
+  defaults:
+    interval: 30s
+    module: http_2xx
+  targets:
+    - name: student-api
+      url: http://student-api.student-api.svc/healthcheck
+    - name: argocd
+      url: http://argocd-server.argocd.svc/healthz
+    # 200 only when Vault is initialised, unsealed and active: a sealed Vault
+    # shows up as probe_success 0, which is what we want to see.
+    - name: vault
+      url: http://vault.vault.svc:8200/v1/sys/health

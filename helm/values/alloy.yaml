@@ -1,0 +1,76 @@
+# grafana/alloy 1.17.0 (Alloy v1.23.0), release "alloy" in namespace
+# observability. Promtail's successor (the promtail chart is deprecated; ADR-0008).
+# Ships ONLY student-api logs: it runs only on the application node and only
+# discovers pods labelled app.kubernetes.io/name=student-api in namespace
+# student-api. Postgres, Vault, Argo CD etc. are never read.
+controller:
+  type: daemonset
+  nodeSelector: {type: application}
+
+alloy:
+  mounts:
+    varlog: true          # /var/log/pods, where the kubelet writes container logs
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 192Mi}
+  configMap:
+    content: |
+      discovery.kubernetes "app" {
+        role = "pod"
+        namespaces {
+          names = ["student-api"]
+        }
+        selectors {
+          role  = "pod"
+          label = "app.kubernetes.io/name=student-api"
+          field = "spec.nodeName=" + sys.env("HOSTNAME")
+        }
+      }
+
+      discovery.relabel "app" {
+        targets = discovery.kubernetes.app.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+          target_label  = "app"
+        }
+        // The kubelet's log file for this container.
+        rule {
+          source_labels = ["__meta_kubernetes_pod_uid", "__meta_kubernetes_pod_container_name"]
+          separator     = "/"
+          replacement   = "/var/log/pods/*$1/*.log"
+          target_label  = "__path__"
+        }
+      }
+
+      local.file_match "app" {
+        path_targets = discovery.relabel.app.output
+      }
+
+      loki.source.file "app" {
+        targets    = local.file_match.app.targets
+        forward_to = [loki.process.app.receiver]
+      }
+
+      // Container runtime log format (CRI) -> plain line + stream label.
+      loki.process "app" {
+        stage.cri {}
+        forward_to = [loki.write.default.receiver]
+      }
+
+      loki.write "default" {
+        endpoint {
+          url = "http://loki.observability.svc:3100/loki/api/v1/push"
+        }
+      }
