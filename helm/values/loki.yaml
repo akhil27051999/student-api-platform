@@ -31,7 +31,7 @@ singleBinary:
   persistence:
     size: 2Gi
   resources:
-    requests: {cpu: 50m, memory: 128Mi}
+    requests: {cpu: 50m, memory: 160Mi}   # measured ~146 MiB
     limits: {memory: 384Mi}
 
 # Scalable-mode components off.

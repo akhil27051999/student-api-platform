@@ -31,8 +31,10 @@ prometheus:
     podMonitorSelectorNilUsesHelmValues: false
     probeSelectorNilUsesHelmValues: false
     ruleSelectorNilUsesHelmValues: false
+    # Requests = measured working set (345 MiB), so the scheduler counts what
+    # Prometheus really uses (ADR-0008, capacity).
     resources:
-      requests: {cpu: 100m, memory: 256Mi}
+      requests: {cpu: 100m, memory: 384Mi}
       limits: {memory: 640Mi}
     storageSpec:
       volumeClaimTemplate:
@@ -67,6 +69,9 @@ prometheus-node-exporter:
 
 grafana:
   nodeSelector: {type: dependent_services}
+  # The chart's ~25 default dashboards cost ~150-200 MiB (Grafana + sidecars)
+  # on a node that was OOM-killing Vault. Ex 11 adds our own, from Git.
+  defaultDashboardsEnabled: false
   # Admin login from Vault via ESO (extraManifests below), never the chart's
   # default password.
   admin:

@@ -36,7 +36,7 @@ configs:
 
 controller:
   resources:
-    requests: {cpu: 100m, memory: 256Mi}
+    requests: {cpu: 100m, memory: 352Mi}   # measured ~327 MiB with 10 apps
     limits: {memory: 512Mi}
 repoServer:
   resources:
