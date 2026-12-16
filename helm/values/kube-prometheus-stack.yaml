@@ -75,15 +75,19 @@ grafana:
     passwordKey: admin-password
   persistence:
     enabled: false        # dashboards and data sources live in Git
+  # Measured ~230 MiB working set for Grafana itself (pod 427 MiB incl. sidecars).
   resources:
-    requests: {cpu: 50m, memory: 128Mi}
-    limits: {memory: 256Mi}
+    requests: {cpu: 50m, memory: 192Mi}
+    limits: {memory: 384Mi}
   # The dashboard/datasource sidecars (Python) load every dashboard ConfigMap
   # at start-up: ~100 MB RSS. A 96Mi limit got them OOM-killed (evidence 01).
   sidecar:
     resources:
       requests: {cpu: 5m, memory: 96Mi}
       limits: {memory: 192Mi}
+    datasources:
+      alertmanager:
+        enabled: false    # Alertmanager is off until Ex 11; a dead data source otherwise
   additionalDataSources:
     - name: Loki
       uid: loki
