@@ -18,6 +18,10 @@ LOKI = {"type": "loki", "uid": "loki"}
 
 API = 'job="student-api",url_rule!~"/metrics|/healthcheck"'   # user traffic only
 DB = 'datname="student_postgres_db"'
+# cAdvisor on Minikube's Docker driver only sees pod cgroups: its series carry
+# `pod` but no `container` label, so CPU/memory panels select by pod name.
+API_PODS = 'namespace="student-api",pod=~"student-api-.*"'
+PG_PODS = 'namespace="student-api",pod=~"postgres-cluster-[0-9]+"'
 
 
 class Layout:
@@ -98,7 +102,8 @@ def dashboard(uid, title, desc, build):
 def student_api():
     q = lambda p: (f'histogram_quantile({p}, sum by (le) '
                    f'(rate(flask_http_request_duration_seconds_bucket{{{API}}}[5m])))')
-    err = (f'100 * sum(increase(flask_http_request_duration_seconds_count{{{API},status=~"5.."}}[10m]))'
+    # `or vector(0)`: with no 5xx series at all the ratio is 0, not "No data".
+    err = (f'100 * (sum(increase(flask_http_request_duration_seconds_count{{{API},status=~"5.."}}[10m])) or vector(0))'
            f' / sum(increase(flask_http_request_duration_seconds_count{{{API}}}[10m]))')
     return [
         (stat("Requests/s (user traffic)", f'sum(rate(flask_http_request_duration_seconds_count{{{API}}}[5m]))',
@@ -120,10 +125,10 @@ def student_api():
             f'histogram_quantile(0.95, sum by (le, url_rule) '
             f'(rate(flask_http_request_duration_seconds_bucket{{{API}}}[5m])))', "{{url_rule}}")], "s"), 12, 8),
         (timeseries("CPU per pod", [target(
-            'sum by (pod) (rate(container_cpu_usage_seconds_total{namespace="student-api",container="api"}[5m]))',
+            f'sum by (pod) (rate(container_cpu_usage_seconds_total{{{API_PODS}}}[5m]))',
             "{{pod}}")], "cores"), 12, 7),
         (timeseries("Memory per pod (limit 256 MiB)", [target(
-            'sum by (pod) (container_memory_working_set_bytes{namespace="student-api",container="api"})',
+            f'sum by (pod) (container_memory_working_set_bytes{{{API_PODS}}})',
             "{{pod}}")], "bytes", lines=[(256 * 2**20, "red")]), 12, 7),
     ]
 
@@ -171,10 +176,8 @@ def postgres():
             target("sum(cnpg_backends_waiting_total)", "backends waiting on a lock")],
             "short", "A lock held by a long transaction shows here first, then as API latency"), 12, 8),
         (timeseries("Postgres pod CPU and memory", [
-            target('sum(rate(container_cpu_usage_seconds_total{namespace="student-api",container="postgres"}[5m]))',
-                   "CPU (cores)"),
-            target('sum(container_memory_working_set_bytes{namespace="student-api",container="postgres"}) / 2^30',
-                   "memory (GiB)")]), 12, 8),
+            target(f'sum(rate(container_cpu_usage_seconds_total{{{PG_PODS}}}[5m]))', "CPU (cores)"),
+            target(f'sum(container_memory_working_set_bytes{{{PG_PODS}}}) / 2^30', "memory (GiB)")]), 12, 8),
     ]
 
 
@@ -191,10 +194,10 @@ def nodes():
                     "Alert NodeDiskUsageHigh at 80%; kubelet image GC at 85%, eviction at 90%.",
                     lines=[(80, "red")]), 12, 8),
         (timeseries("CPU used by pods, per node", [target(
-            'sum by (node) (rate(container_cpu_usage_seconds_total{container!="",pod!=""}[5m]))', "{{node}}")],
+            'sum by (node) (rate(container_cpu_usage_seconds_total{pod!=""}[5m]))', "{{node}}")],
             "cores", "Each node container has 2 CPUs"), 12, 8),
         (timeseries("Memory: pods' working set vs allocatable, per node", [
-            target('sum by (node) (container_memory_working_set_bytes{container!="",pod!=""})', "used {{node}}"),
+            target('sum by (node) (container_memory_working_set_bytes{pod!=""})', "used {{node}}"),
             target('kube_node_status_allocatable{resource="memory"}', "allocatable {{node}}")], "bytes",
             "Allocatable is ~2.6 GiB after kubelet system-reserved (ADR-0008)"), 12, 8),
         (timeseries("Load average (VM)", [target("node_load1", "1m {{instance}}"),

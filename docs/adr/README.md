@@ -12,6 +12,7 @@ One decision per file: `NNNN-short-slug.md`, created from [../templates/adr.md](
 | [0006](0006-helm-cnpg-local-path.md) | Helm: own API chart, CloudNativePG for Postgres, vendored chart archives, local-path storage | Accepted | 2026-12-16 |
 | [0007](0007-argocd-gitops-release-flow.md) | Argo CD app of apps over vendored charts; CI tag bump via auto-merged PR from a GitHub App | Accepted | 2026-12-16 |
 | [0008](0008-observability-stack.md) | kube-prometheus-stack + single-binary Loki + Alloy (not Promtail) + CNPG's exporter; kubelet system-reserved and requests = measured usage | Accepted | 2026-12-22 |
+| [0009](0009-alerting-rules-dashboards-slack.md) | Alerts as promtool-tested PrometheusRules in a local chart; Alertmanager → Slack with the webhook from Vault; chart default rules off | Accepted | 2026-12-22 |
 
 Decisions coming up in the roadmap:
 - Migrations: where and when they run (phase 1/3/4)

@@ -599,7 +599,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"student-api\",container=\"postgres\"}[5m]))",
+     "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"student-api\",pod=~\"postgres-cluster-[0-9]+\"}[5m]))",
      "legendFormat": "CPU (cores)",
      "refId": "A"
     },
@@ -608,7 +608,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum(container_memory_working_set_bytes{namespace=\"student-api\",container=\"postgres\"}) / 2^30",
+     "expr": "sum(container_memory_working_set_bytes{namespace=\"student-api\",pod=~\"postgres-cluster-[0-9]+\"}) / 2^30",
      "legendFormat": "memory (GiB)",
      "refId": "B"
     }

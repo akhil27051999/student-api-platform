@@ -157,7 +157,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (node) (rate(container_cpu_usage_seconds_total{container!=\"\",pod!=\"\"}[5m]))",
+     "expr": "sum by (node) (rate(container_cpu_usage_seconds_total{pod!=\"\"}[5m]))",
      "legendFormat": "{{node}}",
      "refId": "A"
     }
@@ -205,7 +205,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (node) (container_memory_working_set_bytes{container!=\"\",pod!=\"\"})",
+     "expr": "sum by (node) (container_memory_working_set_bytes{pod!=\"\"})",
      "legendFormat": "used {{node}}",
      "refId": "A"
     },
