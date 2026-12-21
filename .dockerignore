@@ -3,6 +3,7 @@
 !requirements.txt
 !app
 !migrations
+!gunicorn.conf.py
 
 # ...minus junk inside those folders
 **/__pycache__
