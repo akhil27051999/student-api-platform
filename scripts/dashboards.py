@@ -16,7 +16,7 @@ OUT = pathlib.Path(__file__).resolve().parent.parent / "helm/observability-confi
 PROM = {"type": "prometheus", "uid": "prometheus"}
 LOKI = {"type": "loki", "uid": "loki"}
 
-API = 'job="student-api",url_rule!~"/metrics|/healthcheck"'   # user traffic only
+API = 'job="student-api",url_rule!~"|/metrics|/healthcheck"'   # user traffic only; "" drops unlabelled series
 DB = 'datname="student_postgres_db"'
 # cAdvisor on Minikube's Docker driver only sees pod cgroups: its series carry
 # `pod` but no `container` label, so CPU/memory panels select by pod name.

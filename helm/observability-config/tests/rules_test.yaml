@@ -75,6 +75,27 @@ tests:
               runbook_url: "https://github.com/akhil27051999/student-api-platform/blob/main/docs/runbooks/APIErrorRateHigh.md"
               dashboard: "Grafana > Student API Platform > Student API, API error logs"
 
+  # ---- APIErrorRateHigh with stale unlabelled series ----------------------
+  # Regression (2026-12-21 DB-down fault): old pods' series have no url_rule
+  # label and huge bogus increases. They must not dilute the ratio.
+  - interval: 1m
+    input_series:
+      - series: 'flask_http_request_duration_seconds_count{job="student-api",url_rule="/api/v1/students",status="500"}'
+        values: '0+2x30'
+      - series: 'flask_http_request_duration_seconds_count{job="student-api",path="/healthcheck",status="200"}'
+        values: '0+7000x30'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: APIErrorRateHigh
+        exp_alerts:
+          - exp_labels: {alertname: APIErrorRateHigh, severity: critical, component: student-api}
+            exp_annotations:
+              summary: "100.0% of API requests failed (5xx) in the last 10 minutes"
+              description: "Users are getting server errors. Check the API error logs dashboard for the exception."
+              threshold: "> 5% 5xx over 10m, with at least 20 requests"
+              runbook_url: "https://github.com/akhil27051999/student-api-platform/blob/main/docs/runbooks/APIErrorRateHigh.md"
+              dashboard: "Grafana > Student API Platform > Student API, API error logs"
+
   # ---- APIErrorRateHigh quiet: 33% fail, but only 15 requests in 10m --------
   - interval: 1m
     input_series:

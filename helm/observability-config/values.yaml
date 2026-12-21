@@ -23,8 +23,11 @@ thresholds:
 
   api:
     # Requests that count as user traffic: everything except Prometheus scrapes
-    # and health probes, which would otherwise dilute the error ratio.
-    excludeRoutes: /metrics|/healthcheck
+    # and health probes, which would otherwise dilute the error ratio. The empty
+    # first alternative also drops series with no url_rule label: on 2026-12-21
+    # the pre-#22 pods' unlabelled, reset-every-scrape counters read as 69k
+    # requests and held a 93% error rate at 0.36% for 7 minutes.
+    excludeRoutes: "|/metrics|/healthcheck"
     # 0 5xx in every Ex 1-10 run. 5% of at least 20 requests in 10 minutes is
     # 1 in 20 users failing, and never a single unlucky request.
     errorRatePercent: 5
