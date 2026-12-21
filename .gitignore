@@ -14,3 +14,6 @@ deploy/.env.prod
 
 # Vault init output (unseal key, root token): local only
 .vault/
+
+# Scratch output of scripts (e.g. scripts/check-rules.sh)
+.tmp/

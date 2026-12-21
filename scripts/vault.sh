@@ -4,7 +4,8 @@
 #   scripts/vault.sh init        # first time only: 1 key share, saved to .vault/init.json
 #   scripts/vault.sh unseal      # after every Vault pod restart
 #   scripts/vault.sh configure   # KV v2, read policy, Kubernetes auth + role for ESO
-#   scripts/vault.sh seed        # DB credentials + Grafana admin login (once each; never rotates)
+#   scripts/vault.sh seed        # DB credentials, Grafana admin login, Slack placeholder (once each)
+#   scripts/vault.sh slack       # store the real Slack webhook URL, read from stdin (Ex 11)
 #   scripts/vault.sh setup       # all of the above, each step skipped if already done
 #   scripts/vault.sh status
 #
@@ -32,6 +33,9 @@ OBS_SA=observability-secrets
 OBS_ROLE=observability
 OBS_POLICY=observability-read
 GRAFANA_SECRET_PATH=secret/observability/grafana
+# Ex 11: Alertmanager's Slack incoming-webhook URL (same role/policy).
+SLACK_SECRET_PATH=secret/observability/alertmanager
+SLACK_PLACEHOLDER=https://hooks.slack.com/services/PLACEHOLDER/RUN/make-slack-webhook
 
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -151,6 +155,30 @@ seed_grafana() {
     vault_auth kv put "$GRAFANA_SECRET_PATH" admin-user=admin admin-password=- >/dev/null
 }
 
+# A placeholder, so Alertmanager starts on a fresh cluster (its pod mounts the
+# Secret). Notifications fail until `make slack-webhook` stores the real URL.
+seed_slack() {
+  if vault_auth kv get -format=json "$SLACK_SECRET_PATH" </dev/null >/dev/null 2>&1; then
+    log "seed: $SLACK_SECRET_PATH exists, leaving it"
+    return
+  fi
+  log "seed: placeholder Slack webhook at $SLACK_SECRET_PATH (run: make slack-webhook)"
+  printf '%s' "$SLACK_PLACEHOLDER" | vault_auth kv put "$SLACK_SECRET_PATH" webhook-url=- >/dev/null
+}
+
+# The URL is read from stdin and passed to Vault on stdin: it never appears in
+# argv, shell history or this script's output.
+store_slack() {
+  local url
+  IFS= read -r url || true
+  case "$url" in
+    https://hooks.slack.com/services/*) ;;
+    *) die "expected an https://hooks.slack.com/services/... URL on stdin" ;;
+  esac
+  printf '%s' "$url" | vault_auth kv put "$SLACK_SECRET_PATH" webhook-url=- >/dev/null
+  log "stored Slack webhook at $SLACK_SECRET_PATH; ESO syncs it within 1 minute"
+}
+
 status() {
   status_json | jq '{initialized, sealed, version, storage_type}'
 }
@@ -160,10 +188,11 @@ main() {
     init)      require; init ;;
     unseal)    require; unseal ;;
     configure) require; configure ;;
-    seed)      require; seed; seed_grafana ;;
-    setup)     require; init; unseal; configure; seed; seed_grafana; status ;;
+    seed)      require; seed; seed_grafana; seed_slack ;;
+    setup)     require; init; unseal; configure; seed; seed_grafana; seed_slack; status ;;
+    slack)     require; store_slack ;;
     status)    require; status ;;
-    *)         echo "usage: $0 init|unseal|configure|seed|setup|status" >&2; exit 2 ;;
+    *)         echo "usage: $0 init|unseal|configure|seed|setup|slack|status" >&2; exit 2 ;;
   esac
 }
 

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: observability-config
+description: Ex 11 alert rules (PrometheusRule) and Grafana dashboards (ConfigMaps) for the student-api platform
+type: application
+version: 0.1.0

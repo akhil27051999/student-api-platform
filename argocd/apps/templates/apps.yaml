@@ -24,7 +24,9 @@
       (dict "name" "alloy" "wave" 3 "namespace" "observability"
             "path" "helm/vendor/alloy-1.17.0" "valueFiles" (list "../../values/alloy.yaml"))
       (dict "name" "blackbox-exporter" "wave" 3 "namespace" "observability"
-            "path" "helm/vendor/prometheus-blackbox-exporter-12.1.1" "valueFiles" (list "../../values/blackbox-exporter.yaml")) }}
+            "path" "helm/vendor/prometheus-blackbox-exporter-12.1.1" "valueFiles" (list "../../values/blackbox-exporter.yaml"))
+      (dict "name" "observability-config" "wave" 4 "namespace" "observability"
+            "path" "helm/observability-config") }}
 {{- range $apps }}
 ---
 {{ include "apps.application" (merge (dict "root" $) .) }}

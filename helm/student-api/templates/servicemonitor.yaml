@@ -1,0 +1,19 @@
+{{- if .Values.metrics.serviceMonitor.enabled }}
+# Prometheus scrapes /metrics on every API pod (Ex 11: error rate, latency,
+# request count). The pods sum their gunicorn workers' counters themselves
+# (PROMETHEUS_MULTIPROC_DIR, app/__init__.py).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "student-api.name" . }}
+  labels:
+    {{- include "student-api.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "student-api.selectorLabels" . | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ .Values.metrics.serviceMonitor.interval }}
+{{- end }}

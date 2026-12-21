@@ -1,0 +1,55 @@
+# Ex 11 alert thresholds. Every number has its reason next to it; the measurements
+# are in docs/evidence/ex11/ and the policy is in ADR-0009. Change a threshold
+# here, not in the rule template, and update the reason.
+
+dashboards:
+  folder: Student API Platform
+
+runbookBase: https://github.com/akhil27051999/student-api-platform/blob/main/docs/runbooks
+
+thresholds:
+  node:
+    # All three Minikube nodes see the same 6-vCPU Colima VM, so this is VM CPU.
+    # Idle: ~20%. Cluster boot peaked at 78% (2m rate) for under 3 minutes.
+    # 80% for 10 minutes is well past a boot and means something is starving
+    # every node at once.
+    cpuPercent: 80
+    cpuFor: 10m
+    # /var on each node is the VM's 98 GiB disk (images, PVs, logs). 29% used.
+    # The kubelet starts deleting images at 85% (imageGCHighThresholdPercent)
+    # and evicts pods at 90% (nodefs.available<10%): 80% leaves room to act first.
+    diskPercent: 80
+    diskFor: 5m
+
+  api:
+    # Requests that count as user traffic: everything except Prometheus scrapes
+    # and health probes, which would otherwise dilute the error ratio.
+    excludeRoutes: /metrics|/healthcheck
+    # 0 5xx in every Ex 1-10 run. 5% of at least 20 requests in 10 minutes is
+    # 1 in 20 users failing, and never a single unlucky request.
+    errorRatePercent: 5
+    errorMinRequests: 20
+    # Measured in-cluster (2 pods x 2 workers): p99 11 ms unloaded, 111 ms at
+    # saturation (16 concurrent, ~520 req/s). Each threshold is above anything
+    # load alone produced, so firing means a fault (DB lock, CPU starvation),
+    # and each sits on a histogram bucket boundary (0.1, 0.25, 0.5 s), so
+    # histogram_quantile doesn't interpolate across a bucket.
+    latency:
+      - {quantile: "0.9", seconds: 0.1}
+      - {quantile: "0.95", seconds: 0.25}
+      - {quantile: "0.99", seconds: 0.5}
+    latencyMinRps: 0.05          # 15 requests in 5 minutes; below that a quantile is noise
+    latencyFor: 5m
+    # Saturation measured at ~570 req/s (8 concurrent); baseline user traffic ~0.
+    # 300 req/s for 5 minutes is past half of capacity: time to look before it
+    # becomes latency.
+    requestRate: 300
+    requestRateFor: 5m
+
+  restarts:
+    # A container that started less than this long ago counts as a restart,
+    # whether it restarted in place or its pod was recreated.
+    window: 10m
+    # A cluster start restarts everything; ignore the first 15 minutes of
+    # kubelet uptime so `make cluster-up` doesn't page.
+    ignoreAfterKubeletStart: 900
