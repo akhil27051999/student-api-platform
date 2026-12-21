@@ -31,7 +31,7 @@ Facts found while building the branch:
 |---|---|---|
 | Metrics A: kube-prometheus-stack (operator, Prometheus, Grafana, kube-state-metrics, node-exporter) | One chart covers four Ex 10 items; ServiceMonitor/PodMonitor/PrometheusRule CRDs are what CNPG and Ex 11 already expect | Large chart; many defaults to turn off on a small node |
 | Metrics B: separate Prometheus, Grafana, kube-state-metrics and node-exporter charts | Smaller pieces | Scrape config written by hand; no CRDs, so CNPG's PodMonitor can't be used |
-| Logs A: Promtail, as one2n names it | Matches the brief word for word | Deprecated upstream; its chart is no longer maintained; picking it now means migrating later |
+| Logs A: Promtail, as one2n names it | Matches the brief word for word | End of life since 2026-03-02: no more support or updates, and Grafana says users "must migrate to Alloy" (sources in Evidence) |
 | Logs B: Grafana Alloy | Promtail's supported successor; same Kubernetes discovery and relabelling, plus a Docker stage | Different config language (River); a reviewer expecting Promtail has to read this ADR |
 | Loki A: single binary, filesystem storage on a local-path PVC | One pod, ~150 MiB | No HA, no object storage, retention limited by a 2 Gi disk |
 | Loki B: simple-scalable with MinIO | Closer to production | Five or more pods plus MinIO; doesn't fit next to Vault on 3 GiB |
@@ -86,6 +86,9 @@ The Prometheus CRDs get their own Application, `prometheus-crds`, at wave 1. CNP
   - Re-measure requests whenever a component is added to `dependent_services`.
 
 ## Evidence
+- Promtail's end of life, from Grafana's docs (read on 2026-12-22):
+  - [Loki docs, Promtail agent](https://grafana.com/docs/loki/latest/send-data/promtail/): "Promtail is end of life (EOL) as of March 2, 2026." "No future support or updates will be provided." "All future feature development will occur in Grafana Alloy."
+  - [Alloy docs, Migrate from Promtail](https://grafana.com/docs/alloy/latest/set-up/migrate/from-promtail/): "Promtail reached end of life (EOL) on March 2, 2026 and is no longer maintained." "If you are currently using Promtail, you must migrate to Alloy."
 - [evidence/ex10/01-targets.md](../evidence/ex10/01-targets.md): 23/23 targets UP, `probe_success`, `cnpg_collector_up`, and Grafana data-source health.
 - [evidence/ex10/02-loki.md](../evidence/ex10/02-loki.md): Loki label values limited to `student-api`, and Postman traffic queried through Grafana.
 - `kubectl describe node student-api-m03` on 2026-12-22:
