@@ -17,3 +17,7 @@ deploy/.env.prod
 
 # Scratch output of scripts (e.g. scripts/check-rules.sh)
 .tmp/
+
+# Private study guides + interview prep (symlink to ~/Desktop/sre-notes).
+# Never committed: the repo is public and docs/STRUCTURE.md rule 5 keeps interview prep out.
+/study-notes

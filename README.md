@@ -167,7 +167,7 @@ make dashboards         # regenerate the dashboard JSON from scripts/dashboards.
 | `APIRequestRateHigh` | > 300 req/s for 5m (measured saturation ~570) |
 | `PodRestarted` | A Postgres, Vault or Argo CD container started < 10 min ago |
 
-The API alerts count user traffic only: `/metrics` and `/healthcheck` are excluded. The API exposes `/metrics` with every gunicorn worker summed (`PROMETHEUS_MULTIPROC_DIR`, [gunicorn.conf.py](gunicorn.conf.py)), and the student-api chart's ServiceMonitor scrapes it.
+The API alerts count user traffic only: `/metrics` and `/healthcheck` are excluded. The student-api chart's ServiceMonitor scrapes the API's `/metrics`. Until PR #22 (`fix/api-metrics-multiprocess`) merges, each scrape sees one gunicorn worker only and the route label is `path`, not `url_rule`, so the `/metrics|/healthcheck` exclusion has no effect on the running image. #22 sums the workers (`PROMETHEUS_MULTIPROC_DIR`) and switches the label to `url_rule`.
 
 **Slack.** Alertmanager posts one message per alert and component. Each message has the value, threshold, severity, start and resolve times, runbook and dashboard, and resolved alerts are posted too. The webhook URL goes Vault → ESO → Secret `alertmanager-slack`, mounted as a file. `make vault-setup` seeds a placeholder, so a fresh cluster starts Healthy. Until `make slack-webhook` runs, Slack rejects every message (`alertmanager_notifications_failed_total` rises).
 
@@ -176,10 +176,14 @@ The chart's ~150 default alert rules are **off**: none has a runbook here, and s
 Proof: [evidence/ex11/](docs/evidence/README.md#ex-11-dashboards-and-alerts).
 
 ## Documentation
+- [docs/architecture.md](docs/architecture.md): what is deployed, request / delivery / secrets / observability paths, failure domains, known limitations
+- [docs/operations.md](docs/operations.md): start/stop the lab, open the UIs (Argo CD, Grafana, Prometheus, Alertmanager), deploy, test a branch, unseal, rebuild
+- [docs/components/](docs/components/README.md): one page per component: setup, how to verify, troubleshooting
+- [docs/runbooks/](docs/runbooks/README.md): one page per alert, with the thresholds and their reasons
+- [docs/adr/](docs/adr/README.md): architecture decisions
+- [docs/evidence/](docs/evidence/README.md): proof for every exercise
 - [docs/ROADMAP.md](docs/ROADMAP.md): phases, required proof for each, status
 - [docs/STRUCTURE.md](docs/STRUCTURE.md): how the docs are organized
-- [docs/adr/](docs/adr/): architecture decisions
-- [docs/runbooks/](docs/runbooks/): one page per alert
 
 ## Author
 Akhil Thyadi

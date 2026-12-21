@@ -6,8 +6,9 @@
 crds:
   enabled: false
 
-# The dependent_services node is a 3 GiB container; Kubernetes sees the whole
-# 10 GiB VM, so limits (not the scheduler) keep these from starving Vault/ESO.
+# The dependent_services node advertises ~2.6 GiB allocatable (kubelet
+# system-reserved, ADR-0008), so requests keep the scheduler honest and limits
+# cap bursts that would starve Vault/ESO.
 prometheusOperator:
   nodeSelector: {type: dependent_services}
   admissionWebhooks:

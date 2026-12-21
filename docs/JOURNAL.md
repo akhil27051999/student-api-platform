@@ -29,3 +29,34 @@
 
 **Stuck on**
 - Nothing technical.
+
+## 2026-12-08 → 2026-12-16: Ex 1–9 (summary written 2026-12-22)
+
+Sessions in this period weren't journalled one by one. What happened is in the merged PRs #2–#20, the ADRs 0001–0007 and `docs/evidence/ex01`–`ex09`.
+
+## 2026-12-16 → 2026-12-21: Ex 10 (observability)
+
+**Did**
+- Added kube-prometheus-stack, single-binary Loki, Alloy and Blackbox via Argo CD (wave 3), plus CNPG's exporter.
+
+**Learned** (each one a commit on `feat/ex10-observability`)
+- The kubelet in a Minikube Docker node sees the whole Colima VM (9.7 GiB), so the scheduler overcommitted and the kernel OOM-killed Vault. Fix: kubelet `system-reserved`, and requests = measured usage.
+- Grafana's sidecars need ~100 MB RSS. Vault's cgroup also holds its probe processes.
+- Docker-runtime pod logs are symlinks, so Alloy needs both mounts plus `stage.docker`.
+
+## 2026-12-22: Ex 10 evidence, Ex 11 built
+
+**Did**
+- Ex 10: evidence (23/23 targets UP, only API logs in Loki), ADR-0008 (with Grafana's Promtail EOL notice), README, roadmap. PR #21.
+- Found the API's `/metrics` split per gunicorn worker (scrapes alternated 218/119) and fixed it with Prometheus multiprocess mode. PR #22.
+- Ex 11: alert rules in a local chart with promtool unit tests, six generated dashboards, Alertmanager → Slack with the webhook from Vault, runbooks, ADR-0009. Measured API capacity (~570 req/s, p99 111 ms at saturation) and set thresholds from it. Injected two faults: Vault pod deleted (`PodRestarted` in 18 s) and CPU at 90% (`NodeCPUHigh` after 10 min). PR #23.
+- Wrote architecture.md, operations.md and components/.
+
+**Learned**
+- cAdvisor on Minikube's Docker driver has no `container` label (pod cgroups only).
+- `kube_pod_container_state_started` catches recreated pods, which the restart counter misses.
+- promtool unit tests compare annotations exactly, so they also pin the Slack text.
+
+**Stuck on**
+- Slack proof: needs a real webhook (`make slack-webhook`).
+- API fault evidence: needs #22 merged and deployed.
