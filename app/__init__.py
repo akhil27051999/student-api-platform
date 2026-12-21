@@ -1,12 +1,37 @@
+import os
+
 from flask import Flask, jsonify
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from prometheus_flask_exporter import PrometheusMetrics
+from prometheus_flask_exporter.multiprocess import GunicornInternalPrometheusMetrics
 
 from .logger import setup_logger
 
-db = SQLAlchemy() 
-migrate = Migrate() 
+db = SQLAlchemy()
+migrate = Migrate()
+
+# Requests are labelled by route (/api/v1/students/<int:student_id>), not by
+# raw path, so one label value per route instead of one per student id.
+METRICS_OPTIONS = {"group_by": "url_rule"}
+
+
+def init_metrics(app, **kwargs):
+    """Expose /metrics.
+
+    Under gunicorn every worker is a separate process. Plain PrometheusMetrics
+    gives each worker its own counters, and a scrape sees whichever worker
+    answered, so rate() is meaningless. With PROMETHEUS_MULTIPROC_DIR set (the
+    image sets it; gunicorn.conf.py cleans it), workers write to shared files
+    and /metrics sums them. Tests and `flask` CLI runs without the variable get
+    the single-process exporter.
+    """
+    multiproc_dir = os.environ.get("PROMETHEUS_MULTIPROC_DIR")
+    if not multiproc_dir:
+        return PrometheusMetrics(app, **METRICS_OPTIONS, **kwargs)
+    os.makedirs(multiproc_dir, exist_ok=True)   # `flask db upgrade` runs without gunicorn
+    return GunicornInternalPrometheusMetrics(app, **METRICS_OPTIONS, **kwargs)
+
 
 def create_app(config_class=None):
     app = Flask(__name__)
@@ -24,8 +49,7 @@ def create_app(config_class=None):
     app.logger.setLevel(student_logger.level)  
     app.logger.propagate = False  
 
-    # Prometheus metrics — exposes /metrics endpoint
-    PrometheusMetrics(app) 
+    init_metrics(app)
 
     # init db & migrations
     db.init_app(app) 
