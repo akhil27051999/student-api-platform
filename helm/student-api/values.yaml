@@ -3,7 +3,7 @@
 image:
   repository: ghcr.io/akhil27051999/student-api
   # Immutable sha-<commit> tag, never 1.0.0 (it moves). CI pushes one per main build.
-  tag: sha-633722d
+  tag: sha-56b3fb2
   pullPolicy: IfNotPresent
 
 replicaCount: 2
