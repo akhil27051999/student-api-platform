@@ -86,8 +86,8 @@ Status key: ⬜ not captured · ✅ captured (linked)
 ## Ex 10: Observability stack
 | # | Proves | Type | File |
 |---|---|---|---|
-| ⬜ | Prometheus targets all UP | screenshot | `ex10/01-targets.png` |
-| ⬜ | App logs (only app logs) in Loki | screenshot | `ex10/02-loki.png` |
+| ✅ | Prometheus targets all UP (23/23), Blackbox and Postgres exporter healthy, Grafana data sources OK | text | [`ex10/01-targets.md`](ex10/01-targets.md) |
+| ✅ | App logs (only app logs) in Loki, queried through Grafana | text | [`ex10/02-loki.md`](ex10/02-loki.md) |
 
 ## Ex 11: Dashboards and alerts
 | # | Proves | Type | File |
