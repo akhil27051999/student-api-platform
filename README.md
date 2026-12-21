@@ -4,7 +4,7 @@ A small Student REST API (Flask + PostgreSQL), built as the workload for a hands
 
 This is a **rebuild** of [v1](https://github.com/akhil27051999/sre-bootcamp-v1). v1's Flask app was imported in #3 and reworked to the Ex 1 spec; everything else is rebuilt phase by phase, and each phase must be backed by evidence.
 
-> **Status:** Ex 1–3 complete (REST API, container, one-click local setup). Next: Ex 4 (CI).
+> **Status:** Ex 1–9 complete (API, container, local setup, CI, production box, Kubernetes, Helm, Argo CD). Ex 10 (observability) in review. Next: Ex 11 (dashboards and alerts).
 > Plan and progress: [docs/ROADMAP.md](docs/ROADMAP.md) · Evidence: [docs/evidence/](docs/evidence/README.md)
 
 ## API
@@ -111,6 +111,39 @@ make k8s-port-forward   # API on http://localhost:8081 until Ctrl+C
 **Releasing.** Merge an app change to `main`, and CI builds and pushes `ghcr.io/…/student-api:sha-<commit>`. The `bump-image-tag` job then opens a PR setting `image.tag` in [helm/student-api/values.yaml](helm/student-api/values.yaml). The PR merges itself when `ci` passes, and Argo CD rolls the API within ~3 minutes. Don't edit the cluster by hand: Argo CD reverts drift. Change Git instead.
 
 **Vault is sealed** after every Vault pod restart, and Argo CD shows `vault` as Progressing until you run `make vault-unseal` (or `make vault-setup`). **Keep `.vault/init.json` safe**: it's the only copy of the unseal key and root token, and it's git-ignored. To test a branch before merging, use `make argocd-bootstrap ARGOCD_REVISION=<branch>`; run it again without the variable afterwards. The plain Ex 7 manifests are preserved at tag [`ex07`](https://github.com/akhil27051999/student-api-platform/tree/ex07/k8s), and the Helm-only flow at tag [`ex08`](https://github.com/akhil27051999/student-api-platform/tree/ex08).
+
+## Observability (one2n Ex 10)
+Argo CD deploys the observability stack as four more Applications in the `observability` namespace, from the same app of apps. Prometheus, Grafana, Loki, kube-state-metrics, the Prometheus operator and the Blackbox exporter run on `type=dependent_services`. Two components run elsewhere: node-exporter runs on every node, and Alloy runs on `type=application`, next to the API pods. Why these tools, and how they're sized: [ADR-0008](docs/adr/0008-observability-stack.md).
+```bash
+make prometheus-ui      # Prometheus on http://localhost:9090 (/targets: everything should be UP)
+make grafana-ui         # Grafana on http://localhost:3000, prints the admin login (from Vault via ESO)
+```
+| Wave | Application | Chart | What it runs |
+|---|---|---|---|
+| 1 | `prometheus-crds` | CRDs from `kube-prometheus-stack` 96.3.0 | ServiceMonitor, PodMonitor, Probe, PrometheusRule (CNPG's PodMonitor in wave 2 needs them) |
+| 3 | `kube-prometheus-stack` | `prometheus-community/kube-prometheus-stack` 96.3.0 | Prometheus (2 days / 1.5 GB retention), Grafana, the operator, kube-state-metrics, node-exporter |
+| 3 | `loki` | `grafana/loki` 7.7.0 | One single-binary pod, filesystem storage on a 2 Gi PVC, 72 h retention |
+| 3 | `alloy` | `grafana/alloy` 1.17.0 | Log shipper (Promtail's successor): **only** the student-api pods' logs go to Loki |
+| 3 | `blackbox-exporter` | `prometheus-community/prometheus-blackbox-exporter` 12.1.1 | HTTP probes of the API (`/healthcheck`), Argo CD (`/healthz`) and Vault (`/v1/sys/health`) |
+
+**What gets scraped.**
+- The API server.
+- kubelet and cAdvisor on all three nodes.
+- node-exporter on all three nodes.
+- kube-state-metrics and CoreDNS.
+- Prometheus, Grafana and the Prometheus operator.
+- Postgres, through CloudNativePG's built-in exporter (`monitoring.enabled` in [helm/values/postgres.yaml](helm/values/postgres.yaml), scraped through a PodMonitor).
+- The three Blackbox probes.
+
+Minikube's controller-manager, scheduler, etcd and kube-proxy only listen on 127.0.0.1 inside the node, so those scrape jobs are off. Prometheus picks up every ServiceMonitor, PodMonitor, Probe and rule in the cluster, not only its own. For per-endpoint health, use `probe_success` (it has a `target` label); the three probes' `up` series have identical labels.
+
+**Logs.** In Grafana, open Explore → Loki and query `{app="student-api"}`. Alloy only discovers pods with label `app.kubernetes.io/name=student-api` in namespace `student-api`, so Postgres, Vault, Argo CD and the stack's own logs never reach Loki. Minikube's runtime is Docker, so Alloy mounts `/var/lib/docker/containers` (the pod log files are symlinks into it) and parses Docker JSON.
+
+**Grafana** has two data sources: Prometheus (the default) and Loki. Persistence is off, so anything changed in the UI is lost on restart; dashboards and data sources belong in Git. The admin login is generated once by `make vault-setup` at `secret/observability/grafana`, and ESO syncs it to the Secret `grafana-admin`. On a cluster bootstrapped before Ex 10, run `make vault-setup` once more to create it.
+
+**Capacity.** Each node is a 3 GiB container, but the kubelet sees the whole Colima VM. `make cluster-up` therefore sets `kubelet system-reserved` so that each node advertises ~2.6 GiB. It restarts any kubelet that hasn't applied the setting. Requests are set to measured usage, so a pod that doesn't fit stays Pending instead of getting another pod OOM-killed. If you add anything to `dependent_services`, check `make kubectl ARGS="describe node student-api-m03"` first; ~65% of its memory is already requested.
+
+Proof: [evidence/ex10/](docs/evidence/README.md#ex-10-observability-stack). Dashboards and alerts come in Ex 11.
 
 ## Documentation
 - [docs/ROADMAP.md](docs/ROADMAP.md): phases, required proof for each, status

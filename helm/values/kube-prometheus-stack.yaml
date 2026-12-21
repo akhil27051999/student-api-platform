@@ -1,0 +1,138 @@
+# prometheus-community/kube-prometheus-stack 96.3.0 (Prometheus Operator v0.95.2),
+# release "kube-prometheus-stack" in namespace observability. ADR-0008.
+# Prometheus, Grafana, the operator and kube-state-metrics on the
+# dependent_services node; node-exporter runs on every node (it has to).
+# CRDs come from a separate Argo CD app (prometheus-crds, wave 1).
+crds:
+  enabled: false
+
+# The dependent_services node is a 3 GiB container; Kubernetes sees the whole
+# 10 GiB VM, so limits (not the scheduler) keep these from starving Vault/ESO.
+prometheusOperator:
+  nodeSelector: {type: dependent_services}
+  admissionWebhooks:
+    enabled: false        # no cert jobs/hooks; rules are checked by promtool in Ex 11
+  tls:
+    enabled: false
+  resources:
+    requests: {cpu: 20m, memory: 48Mi}
+    limits: {memory: 128Mi}
+
+prometheus:
+  prometheusSpec:
+    nodeSelector: {type: dependent_services}
+    retention: 2d
+    retentionSize: 1500MB
+    scrapeInterval: 30s
+    evaluationInterval: 30s
+    # Pick up every ServiceMonitor/PodMonitor/Probe/rule in the cluster, not
+    # only the ones labelled with this release (CNPG's PodMonitor, blackbox).
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    # Requests = measured working set (345 MiB), so the scheduler counts what
+    # Prometheus really uses (ADR-0008, capacity).
+    resources:
+      requests: {cpu: 100m, memory: 384Mi}
+      limits: {memory: 640Mi}
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources: {requests: {storage: 2Gi}}
+
+alertmanager:
+  enabled: false          # Ex 11
+
+# Minikube binds these control-plane metrics to 127.0.0.1 inside the node, so
+# Prometheus can't reach them and they'd sit DOWN forever. Not scraped
+# (ADR-0008); the API server, kubelet/cAdvisor, CoreDNS, kube-state-metrics
+# and node-exporter are.
+kubeControllerManager: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeEtcd: {enabled: false}
+kubeProxy: {enabled: false}
+
+windowsMonitoring: {enabled: false}
+
+kube-state-metrics:
+  nodeSelector: {type: dependent_services}
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 96Mi}
+
+prometheus-node-exporter:
+  resources:
+    requests: {cpu: 10m, memory: 16Mi}
+    limits: {memory: 48Mi}
+
+grafana:
+  nodeSelector: {type: dependent_services}
+  # The chart's ~25 default dashboards cost ~150-200 MiB (Grafana + sidecars)
+  # on a node that was OOM-killing Vault. Ex 11 adds our own, from Git.
+  defaultDashboardsEnabled: false
+  # Admin login from Vault via ESO (extraManifests below), never the chart's
+  # default password.
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  persistence:
+    enabled: false        # dashboards and data sources live in Git
+  # Measured ~230 MiB working set for Grafana itself (pod 427 MiB incl. sidecars).
+  resources:
+    requests: {cpu: 50m, memory: 192Mi}
+    limits: {memory: 384Mi}
+  # The dashboard/datasource sidecars (Python) load every dashboard ConfigMap
+  # at start-up: ~100 MB RSS. A 96Mi limit got them OOM-killed (evidence 01).
+  sidecar:
+    resources:
+      requests: {cpu: 5m, memory: 96Mi}
+      limits: {memory: 192Mi}
+    datasources:
+      alertmanager:
+        enabled: false    # Alertmanager is off until Ex 11; a dead data source otherwise
+  additionalDataSources:
+    - name: Loki
+      uid: loki
+      type: loki
+      access: proxy
+      url: http://loki.observability.svc:3100
+      jsonData:
+        maxLines: 1000
+
+# Vault -> ESO -> Secret grafana-admin (role "observability", scripts/vault.sh).
+extraManifests:
+  - apiVersion: v1
+    kind: ServiceAccount
+    metadata:
+      name: observability-secrets
+    automountServiceAccountToken: false
+  - apiVersion: external-secrets.io/v1
+    kind: SecretStore
+    metadata:
+      name: vault
+    spec:
+      provider:
+        vault:
+          server: http://vault.vault.svc:8200
+          path: secret
+          version: v2
+          auth:
+            kubernetes:
+              mountPath: kubernetes
+              role: observability
+              serviceAccountRef:
+                name: observability-secrets
+                audiences: ["vault"]
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: grafana-admin
+    spec:
+      refreshInterval: 1h
+      secretStoreRef: {kind: SecretStore, name: vault}
+      target: {name: grafana-admin, creationPolicy: Owner}
+      dataFrom:
+        - extract: {key: observability/grafana}

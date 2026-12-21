@@ -1,0 +1,46 @@
+# grafana/loki 7.7.0 (Loki 3.6.20), release "loki" in namespace observability.
+# Single binary, filesystem storage on a local-path PVC, no caches, no gateway:
+# one pod on the dependent_services node. Only student-api logs are sent here
+# (Alloy, helm/values/alloy.yaml). ADR-0008.
+deploymentMode: SingleBinary
+
+loki:
+  auth_enabled: false     # single tenant, in-cluster only
+  commonConfig:
+    replication_factor: 1
+  storage:
+    type: filesystem
+  schemaConfig:
+    configs:
+      - from: "2026-01-01"
+        store: tsdb
+        object_store: filesystem
+        schema: v13
+        index: {prefix: loki_index_, period: 24h}
+  limits_config:
+    retention_period: 72h
+  compactor:
+    retention_enabled: true
+    delete_request_store: filesystem
+  pattern_ingester:
+    enabled: false
+
+singleBinary:
+  replicas: 1
+  nodeSelector: {type: dependent_services}
+  persistence:
+    size: 2Gi
+  resources:
+    requests: {cpu: 50m, memory: 160Mi}   # measured ~146 MiB
+    limits: {memory: 384Mi}
+
+# Scalable-mode components off.
+backend: {replicas: 0}
+read: {replicas: 0}
+write: {replicas: 0}
+gateway: {enabled: false}
+chunksCache: {enabled: false}
+resultsCache: {enabled: false}
+lokiCanary: {enabled: false}
+test: {enabled: false}
+minio: {enabled: false}

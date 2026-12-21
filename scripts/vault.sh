@@ -4,7 +4,7 @@
 #   scripts/vault.sh init        # first time only: 1 key share, saved to .vault/init.json
 #   scripts/vault.sh unseal      # after every Vault pod restart
 #   scripts/vault.sh configure   # KV v2, read policy, Kubernetes auth + role for ESO
-#   scripts/vault.sh seed        # DB credentials at secret/student-api/db (once; never rotates)
+#   scripts/vault.sh seed        # DB credentials + Grafana admin login (once each; never rotates)
 #   scripts/vault.sh setup       # all of the above, each step skipped if already done
 #   scripts/vault.sh status
 #
@@ -25,6 +25,13 @@ VAULT_ROLE=student-api
 VAULT_POLICY=student-api-read
 # ESO must request service-account tokens with this audience (SecretStore in helm/student-api/templates/secrets.yaml).
 DB_SECRET_PATH=secret/student-api/db
+# Ex 10: Grafana's admin login, read by ESO in the observability namespace with
+# its own role and policy (nothing there can read the DB credentials).
+OBS_NS=observability
+OBS_SA=observability-secrets
+OBS_ROLE=observability
+OBS_POLICY=observability-read
+GRAFANA_SECRET_PATH=secret/observability/grafana
 
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -105,6 +112,20 @@ EOF
     policies="$VAULT_POLICY" \
     audience=vault \
     ttl=1h </dev/null
+
+  log "configure: policy $OBS_POLICY (read secret/observability/*)"
+  vault_auth policy write "$OBS_POLICY" - <<'EOF'
+path "secret/data/observability/*" {
+  capabilities = ["read"]
+}
+EOF
+  log "configure: role $OBS_ROLE -> SA $OBS_NS/$OBS_SA, policy $OBS_POLICY"
+  vault_auth write "auth/kubernetes/role/$OBS_ROLE" \
+    bound_service_account_names="$OBS_SA" \
+    bound_service_account_namespaces="$OBS_NS" \
+    policies="$OBS_POLICY" \
+    audience=vault \
+    ttl=1h </dev/null
 }
 
 seed() {
@@ -120,6 +141,16 @@ seed() {
       POSTGRES_PASSWORD=- >/dev/null
 }
 
+seed_grafana() {
+  if vault_auth kv get -format=json "$GRAFANA_SECRET_PATH" </dev/null >/dev/null 2>&1; then
+    log "seed: $GRAFANA_SECRET_PATH exists, leaving it (no rotation)"
+    return
+  fi
+  log "seed: generating Grafana admin login at $GRAFANA_SECRET_PATH"
+  openssl rand -base64 24 | tr -d '/+=\n' |
+    vault_auth kv put "$GRAFANA_SECRET_PATH" admin-user=admin admin-password=- >/dev/null
+}
+
 status() {
   status_json | jq '{initialized, sealed, version, storage_type}'
 }
@@ -129,8 +160,8 @@ main() {
     init)      require; init ;;
     unseal)    require; unseal ;;
     configure) require; configure ;;
-    seed)      require; seed ;;
-    setup)     require; init; unseal; configure; seed; status ;;
+    seed)      require; seed; seed_grafana ;;
+    setup)     require; init; unseal; configure; seed; seed_grafana; status ;;
     status)    require; status ;;
     *)         echo "usage: $0 init|unseal|configure|seed|setup|status" >&2; exit 2 ;;
   esac

@@ -12,7 +12,7 @@ HADOLINT   := hadolint/hadolint:v2.15.1
 .PHONY: help install test lint clean build db-start db-migrate run stop down logs ps docker-login push docker-logout \
         vm-up vm-provision vm-ssh vm-halt vm-destroy deploy prod-up prod-ps prod-logs prod-stop prod-down postman-prod \
         cluster-up cluster-status cluster-stop cluster-delete kubectl \
-        helm-verify helm-lint argocd-bootstrap vault-setup argocd-status argocd-ui vault-unseal k8s-port-forward postman-k8s
+        helm-verify helm-lint argocd-bootstrap vault-setup argocd-status argocd-ui grafana-ui prometheus-ui vault-unseal k8s-port-forward postman-k8s
 
 help: ## List targets
 	@grep -E '^[a-z0-9.-]+:.*## ' Makefile | awk -F':.*## ' '{printf "%-14s %s\n", $$1, $$2}'
@@ -136,9 +136,10 @@ argocd-bootstrap: helm-verify ## Install Argo CD, apply project/repo/root app, s
 	$(K) apply -f argocd/bootstrap/project.yaml -f argocd/bootstrap/repository.yaml
 	sed 's|main  # REVISION|$(ARGOCD_REVISION)  # REVISION|' argocd/bootstrap/root.yaml | $(K) apply -f -
 	$(MAKE) vault-setup
-	@# root is briefly Healthy before it has created its children: wait for all
-	@# five child apps to exist, then for every app to be Healthy.
-	until [ "$$($(K) -n argocd get applications --no-headers 2>/dev/null | wc -l | tr -d ' ')" -ge 6 ]; do sleep 5; done
+	@# root is briefly Healthy before it has created its children: wait for every
+	@# child app in argocd/apps (+ root) to exist, then for all to be Healthy.
+	n=$$(( $$(helm template root argocd/apps | grep -c '^kind: Application') + 1 )); \
+	  until [ "$$($(K) -n argocd get applications --no-headers 2>/dev/null | wc -l | tr -d ' ')" -ge $$n ]; do sleep 5; done
 	$(K) -n argocd wait applications --all --for=jsonpath='{.status.health.status}'=Healthy --timeout=15m
 	$(K) -n student-api rollout status deploy/student-api --timeout=300s
 
@@ -151,7 +152,15 @@ vault-setup: ## Wait for vault-0, then init (first time) / unseal / configure / 
 
 argocd-status: ## Argo CD applications (sync + health), pods with their node
 	$(K) -n argocd get applications -o custom-columns='APP:.metadata.name,WAVE:.metadata.annotations.argocd\.argoproj\.io/sync-wave,SYNC:.status.sync.status,HEALTH:.status.health.status,REVISION:.status.sync.revision'
-	$(K) get pods -A -o wide | grep -E '^(NAMESPACE|argocd|vault|external-secrets|cnpg-system|student-api) '
+	$(K) get pods -A -o wide | grep -E '^(NAMESPACE|argocd|vault|external-secrets|cnpg-system|student-api|observability) '
+
+grafana-ui: ## Grafana on http://localhost:3000 (admin login from Vault via ESO)
+	@printf 'user: '; $(K) -n observability get secret grafana-admin -o jsonpath='{.data.admin-user}' | base64 -d; echo
+	@printf 'password: '; $(K) -n observability get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d; echo
+	$(K) -n observability port-forward svc/kube-prometheus-stack-grafana 3000:80
+
+prometheus-ui: ## Prometheus on http://localhost:9090 (targets: /targets)
+	$(K) -n observability port-forward svc/kube-prometheus-stack-prometheus 9090:9090
 
 argocd-ui: ## Argo CD UI on http://localhost:8443 (user admin; prints the initial password)
 	@$(K) -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo "  <- admin password"

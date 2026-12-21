@@ -24,7 +24,13 @@ cluster:
     owner: student_user
     secret:
       name: student-api-db
+  # Ex 10: CNPG's built-in Postgres exporter (:9187 on the instance pod),
+  # scraped through a PodMonitor. Alert rules come in Ex 11. ADR-0008.
   monitoring:
-    enabled: false
+    enabled: true
+    podMonitor:
+      enabled: true
+    prometheusRule:
+      enabled: false
 backups:
   enabled: false          # B7: barman-cloud to MinIO

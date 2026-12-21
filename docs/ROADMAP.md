@@ -122,13 +122,13 @@ Status key: ⬜ not started · 🟨 in progress · ✅ done (proof linked)
 **Proof:** merge a change → CI → tag bump → ArgoCD sync → new pods on the new image (timestamps). → [evidence/ex09/](evidence/ex09/)
 
 ## Ex 10: Observability stack
-- ⬜ Prometheus, Loki, Grafana in the `observability` namespace on the `dependent_services` node.
-- ⬜ Promtail ships **only application logs** to Loki.
-- ⬜ Postgres exporter; Blackbox exporter for internal endpoints (API, ArgoCD, Vault).
-- ⬜ kube-state-metrics and node metrics scraped.
-- ⬜ Grafana data sources: Prometheus and Loki. Charts and configs in Git. README updated.
+- ✅ Prometheus, Loki, Grafana in the `observability` namespace on the `dependent_services` node. → four more Argo CD apps (wave 3); kubelet `system-reserved` + requests = measured usage so they fit next to Vault ([ADR-0008](adr/0008-observability-stack.md))
+- ✅ Promtail ships **only application logs** to Loki. → **Alloy**, Promtail's successor ([ADR-0008](adr/0008-observability-stack.md)): DaemonSet on the `application` node, only pods labelled `app.kubernetes.io/name=student-api`
+- ✅ Postgres exporter; Blackbox exporter for internal endpoints (API, ArgoCD, Vault). → CloudNativePG's built-in exporter + PodMonitor; `probe_success` 1 for all three
+- ✅ kube-state-metrics and node metrics scraped. (node-exporter, kubelet/cAdvisor on all three nodes; Minikube's 127.0.0.1-only control-plane targets are off)
+- ✅ Grafana data sources: Prometheus and Loki. Charts and configs in Git. README updated. → `helm/values/`, `helm/vendor/`, README "Observability"
 
-**Proof:** Prometheus targets page all UP; app logs in Grafana Explore.
+**Proof:** Prometheus targets page all UP; app logs in Grafana Explore. → [evidence/ex10/](evidence/ex10/) (23/23 targets UP; text from the targets API and Loki queried through Grafana instead of screenshots)
 
 ## Ex 11: Dashboards and alerts
 - ⬜ Dashboards: DB, application error logs, node, kube-state, Blackbox (uptime, latency).
