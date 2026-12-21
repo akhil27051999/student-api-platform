@@ -131,17 +131,18 @@ Status key: ⬜ not started · 🟨 in progress · ✅ done (proof linked)
 **Proof:** Prometheus targets page all UP; app logs in Grafana Explore. → [evidence/ex10/](evidence/ex10/) (23/23 targets UP; text from the targets API and Loki queried through Grafana instead of screenshots)
 
 ## Ex 11: Dashboards and alerts
-- ⬜ Dashboards: DB, application error logs, node, kube-state, Blackbox (uptime, latency).
-- ⬜ Alerts:
-  - Disk and CPU above a threshold
-  - Error-rate spike over the last 10 minutes
-  - p90/p95/p99 latency above thresholds
-  - Request count above a threshold
-  - DB, Vault and ArgoCD restarts
-- ⬜ Alerts post a descriptive message to Slack. Thresholds are written down with the reason for each one.
-- ⬜ Dashboards and alert rules stored in Git.
+- ✅ Dashboards: DB, application error logs, node, kube-state, Blackbox (uptime, latency). → six generated dashboards (`scripts/dashboards.py`), plus a Student API dashboard; all panels checked through Grafana
+- ✅ Alerts: → `helm/observability-config` (PrometheusRule, promtool unit tests: `make rules-check`)
+  - Disk and CPU above a threshold (`NodeDiskUsageHigh`, `NodeCPUHigh`; CPU fault-injected)
+  - Error-rate spike over the last 10 minutes (`APIErrorRateHigh`)
+  - p90/p95/p99 latency above thresholds (`APILatencyHigh`, one rule per quantile)
+  - Request count above a threshold (`APIRequestRateHigh`)
+  - DB, Vault and ArgoCD restarts (`PodRestarted`; Vault fault-injected)
+- 🟨 Alerts post a descriptive message to Slack. Thresholds are written down with the reason for each one. → thresholds: [runbooks table](runbooks/README.md), [ADR-0009](adr/0009-alerting-rules-dashboards-slack.md); Alertmanager sends to Slack with the webhook from Vault. **Open:** real webhook (`make slack-webhook`) and the Slack screenshot.
+- ✅ Dashboards and alert rules stored in Git.
+- 🟨 API alerts fault-injected on the cluster. **Open:** needs #22 (`/metrics` summed across gunicorn workers) merged and deployed.
 
-**Proof:** a Slack message from a real fired alert (inject the fault, capture the timestamps).
+**Proof:** a Slack message from a real fired alert (inject the fault, capture the timestamps). → [evidence/ex11/](evidence/ex11/) (rule tests, capacity, dashboards, Vault and CPU faults done; API faults and the Slack message open)
 
 **Part A complete → tag `one2n-complete`.**
 

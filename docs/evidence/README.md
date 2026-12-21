@@ -92,8 +92,13 @@ Status key: ⬜ not captured · ✅ captured (linked)
 ## Ex 11: Dashboards and alerts
 | # | Proves | Type | File |
 |---|---|---|---|
-| ⬜ | The five dashboards | screenshot | `ex11/01-dashboards.png` |
-| ⬜ | **Slack message from a real fired alert** | screenshot | `ex11/02-slack-alert.png` |
+| ✅ | Every alert rule fires on its fault and stays quiet without it (promtool unit tests) | text | [`ex11/01-rules-tests.md`](ex11/01-rules-tests.md) |
+| ✅ | API capacity and latency measured in-cluster: the basis for the thresholds | text | [`ex11/02-capacity.md`](ex11/02-capacity.md) |
+| ✅ | All six dashboards loaded; every panel's queries return data through Grafana | text | [`ex11/03-dashboards.md`](ex11/03-dashboards.md) |
+| ✅ | Fault: Vault pod deleted → `PodRestarted` (critical) in 18 s → Alertmanager → Slack attempted | text | [`ex11/04-fault-vault.md`](ex11/04-fault-vault.md) |
+| ✅ | Fault: CPU at 90% → `NodeCPUHigh` after exactly 10 min, one grouped notification, resolved | text | [`ex11/05-fault-cpu.md`](ex11/05-fault-cpu.md) |
+| ⬜ | Faults on the API: DB down → `APIErrorRateHigh`; table lock → `APILatencyHigh`; load → `APIRequestRateHigh`. **Needs #22 merged** (per-worker metrics fix) and its image rolled out. | text | `ex11/06-fault-api.md` |
+| ⬜ | **Slack message from a real fired alert.** **Needs `make slack-webhook`** (the webhook in Vault is a placeholder). | screenshot | `ex11/07-slack.png` |
 
 ---
 
