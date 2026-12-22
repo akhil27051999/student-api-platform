@@ -211,13 +211,41 @@ tests:
           - exp_labels: {alertname: PodRestarted, severity: critical, component: vault, namespace: vault, pod: vault-0, container: vault}
             exp_annotations:
               summary: "vault: vault-0/vault restarted 5m 0s ago"
-              description: "Postgres restart: API requests fail until it is back. Vault restart: Vault is SEALED (run make vault-unseal). Argo CD restart: deploys pause."
+              description: "Vault comes back SEALED: run make vault-unseal, or ESO cannot refresh secrets."
               threshold: "container started within the last 10m (not in the first 900s after a kubelet start)"
               runbook_url: "https://github.com/akhil27051999/student-api-platform/blob/main/docs/runbooks/PodRestarted.md"
               dashboard: "Grafana > Student API Platform > Kubernetes"
       - eval_time: 35m            # 15 minutes after the restart: over
         alertname: PodRestarted
         exp_alerts: []
+
+  # ---- PodRestarted: postgres and argocd each get their own description ----
+  - interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="kubelet",metrics_path="/metrics",node="n1"}'
+        values: '0x60'
+      - series: 'kube_pod_container_state_started{namespace="student-api",pod="postgres-cluster-1",container="postgres"}'
+        values: '1200x60'
+      - series: 'kube_pod_container_state_started{namespace="argocd",pod="argocd-application-controller-0",container="application-controller"}'
+        values: '1200x60'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: PodRestarted
+        exp_alerts:
+          - exp_labels: {alertname: PodRestarted, severity: critical, component: postgres, namespace: student-api, pod: postgres-cluster-1, container: postgres}
+            exp_annotations:
+              summary: "postgres: postgres-cluster-1/postgres restarted 5m 0s ago"
+              description: "API requests fail until Postgres is back; CloudNativePG recreates the pod."
+              threshold: "container started within the last 10m (not in the first 900s after a kubelet start)"
+              runbook_url: "https://github.com/akhil27051999/student-api-platform/blob/main/docs/runbooks/PodRestarted.md"
+              dashboard: "Grafana > Student API Platform > Kubernetes"
+          - exp_labels: {alertname: PodRestarted, severity: warning, component: argocd, namespace: argocd, pod: argocd-application-controller-0, container: application-controller}
+            exp_annotations:
+              summary: "argocd: argocd-application-controller-0/application-controller restarted 5m 0s ago"
+              description: "Argo CD deploys and self-heal pause until the controller is back."
+              threshold: "container started within the last 10m (not in the first 900s after a kubelet start)"
+              runbook_url: "https://github.com/akhil27051999/student-api-platform/blob/main/docs/runbooks/PodRestarted.md"
+              dashboard: "Grafana > Student API Platform > Kubernetes"
 
   # ---- PodRestarted quiet: everything restarted because a kubelet did ------
   - interval: 1m

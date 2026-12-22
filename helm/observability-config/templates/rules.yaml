@@ -120,7 +120,8 @@ spec:
             (min(time() - process_start_time_seconds{job="kubelet",metrics_path="/metrics"}) < {{ $t.restarts.ignoreAfterKubeletStart }})
           annotations:
             summary: "{{`{{ $labels.component }}`}}: {{`{{ $labels.pod }}`}}/{{`{{ $labels.container }}`}} restarted {{`{{ $value | humanizeDuration }}`}} ago"
-            description: "Postgres restart: API requests fail until it is back. Vault restart: Vault is SEALED (run make vault-unseal). Argo CD restart: deploys pause."
+            # One sentence for the component that restarted (it is the first line of the Slack message).
+            description: '{{`{{ if eq $labels.component "postgres" }}API requests fail until Postgres is back; CloudNativePG recreates the pod.{{ else if eq $labels.component "vault" }}Vault comes back SEALED: run make vault-unseal, or ESO cannot refresh secrets.{{ else }}Argo CD deploys and self-heal pause until the controller is back.{{ end }}`}}'
             threshold: "container started within the last {{ $t.restarts.window }} (not in the first {{ $t.restarts.ignoreAfterKubeletStart }}s after a kubelet start)"
             runbook_url: {{ $rb }}/PodRestarted.md
             dashboard: "Grafana > Student API Platform > Kubernetes"

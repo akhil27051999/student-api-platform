@@ -81,6 +81,9 @@ alertmanager:
           - api_url_file: /etc/alertmanager/secrets/alertmanager-slack/webhook-url
             send_resolved: true
             color: '{{ template "slack.student.color" . }}'
+            # Push notifications and the Activity preview show this, not the body.
+            # The default is a dump of every common label (pod IPs, uids).
+            fallback: '{{ template "slack.student.title" . }}'
             title: '{{ template "slack.student.title" . }}'
             text: '{{ template "slack.student.text" . }}'
     templates:
