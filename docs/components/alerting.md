@@ -78,7 +78,7 @@ Decisions: [ADR-0009](../adr/0009-alerting-rules-dashboards-slack.md). One runbo
 | Symptom | Cause | Fix |
 |---|---|---|
 | Alertmanager log: `Notify failed ... reason=clientError ... received an error response from Slack`. `alertmanager_notifications_failed_total` rises. | The webhook in Vault is the placeholder seeded by `make vault-setup`. The error comes from Slack, so the template rendered fine. | `make slack-webhook` ([evidence/ex11/04](../evidence/ex11/04-fault-vault.md)). |
-| `rate()` on API metrics is noise; API alerts can't be trusted. | `/metrics` is per gunicorn worker (scrapes return 218, 218, 119, 119…). | PR #22 (`fix/api-metrics-multiprocess`), not merged. Until then the API alerts are unit-tested only ([api.md](api.md)). |
+| `rate()` on API metrics is noise; API alerts can't be trusted. | `/metrics` is per gunicorn worker (scrapes return 218, 218, 119, 119…). | Fixed by PR #22 (merged, image `sha-56b3fb2`). API alerts are now fault-tested ([evidence 06](../evidence/ex11/06-fault-api.md)). |
 | CPU/memory panels empty. | cAdvisor on the Docker driver has no `container` label. | Panels select by pod (commit `df54c6d`). |
 | The 5xx stat showed "No data" instead of 0. | No 5xx series existed yet. | `or vector(0)` (commit `df54c6d`). |
 | `PodRestarted` for `argocd` after `make argocd-bootstrap`. | The bootstrap's Helm upgrade recreated the Argo CD controller. | Expected; resolves after 10 min ([evidence/ex11/04](../evidence/ex11/04-fault-vault.md)). |
@@ -90,7 +90,7 @@ Decisions: [ADR-0009](../adr/0009-alerting-rules-dashboards-slack.md). One runbo
 | Gap | Closed by |
 |---|---|
 | No Slack message from a real alert yet (needs `make slack-webhook`). | [Roadmap Ex 11](../ROADMAP.md#ex-11-dashboards-and-alerts) (open) |
-| API alerts are not fault-injected on the cluster (needs #22 merged and deployed). Until #22, the deployed image labels requests by `path`, not `url_rule`, so the `url_rule!~` filter doesn't exclude `/metrics` or `/healthcheck`. | [Roadmap Ex 11](../ROADMAP.md#ex-11-dashboards-and-alerts) (open) |
+| Done: all three API alerts fired on real faults. The DB-down fault showed unlabelled old-image series diluting the error ratio (93% read as 0.36%); the filter now drops series without `url_rule`. | [Evidence 06](../evidence/ex11/06-fault-api.md) |
 | No Watchdog / dead-man's switch. | [B4](../ROADMAP.md#b4-slos) / [B6](../ROADMAP.md#b6-break-it-most-valuable-phase) |
 | Static thresholds from one measurement on a near-empty table. | [B4](../ROADMAP.md#b4-slos) (burn-rate alerts) |
 | `NodeDiskUsageHigh` is unit-tested only. Filling `/var` to 80% means ~50 GiB on the Mac's disk. | No roadmap item yet |

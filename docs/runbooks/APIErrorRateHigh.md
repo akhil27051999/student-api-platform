@@ -33,4 +33,5 @@ At least 1 request in 20 fails. Create, read, update or delete calls return 500.
 5xx with an empty error log means the request failed before Flask (gunicorn worker timeout or kill). Check `make kubectl ARGS="-n student-api logs deploy/student-api"` for `WORKER TIMEOUT`.
 
 ## History
+- 2026-12-21: DB hibernated 21:26:50 → fired 21:34:18 at 93% 5xx. Delayed 7 min by old-image series without `url_rule` diluting the ratio; filter fixed ([evidence 06](../evidence/ex11/06-fault-api.md)).
 - See [evidence/ex11](../evidence/ex11/).

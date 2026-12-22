@@ -78,7 +78,7 @@ The workload: a Flask REST API for students, backed by Postgres. Routes and stat
 | Symptom | Cause | Fix |
 |---|---|---|
 | One `500` per pooled connection right after Postgres restarts. Log: `psycopg.errors.AdminShutdown: terminating connection due to administrator command` | SQLAlchemy reused connections that the restart had killed. | `pool_pre_ping: True` in `app/config.py` (PR #15, image `sha-24e61c8`). After the fix: 0 `AdminShutdown` ([evidence/ex07/03](../evidence/ex07/03-postman.md)). |
-| Successive scrapes of one pod's `/metrics` return `218, 218, 119, 119…`; `rate()` on API metrics is noise | Each of the 2 gunicorn workers keeps its own counters. A scrape sees whichever worker answered. | **Open.** Fix is PR #22 on branch `fix/api-metrics-multiprocess` (multiprocess mode, `gunicorn.conf.py`). Not merged, not deployed ([ADR-0009](../adr/0009-alerting-rules-dashboards-slack.md)). |
+| Successive scrapes of one pod's `/metrics` return `218, 218, 119, 119…`; `rate()` on API metrics is noise | Each of the 2 gunicorn workers keeps its own counters. A scrape sees whichever worker answered. | **Fixed** by PR #22 (multiprocess mode, `gunicorn.conf.py`), deployed as `sha-56b3fb2`: counter resets per 10 min went from 3–5 to 0 ([evidence](../evidence/ex11/06-fault-api.md)). |
 | `pg_isready` in `wait-for-db` needs a user name | uid 10001 has no passwd entry in the image. | `-U healthcheck` is passed (comment in `deployment.yaml`). |
 | `make postman-k8s` hits only one pod | `kubectl port-forward` to a Service picks a single pod. | Expected. Blackbox probes reach both pods ([evidence/ex10/02](../evidence/ex10/02-loki.md)). |
 
@@ -86,7 +86,7 @@ The workload: a Flask REST API for students, backed by Postgres. Routes and stat
 
 | Gap | Closed by |
 |---|---|
-| `/metrics` is per worker. The API alerts' filter `url_rule!~"/metrics\|/healthcheck"` needs the `url_rule` label, but this image labels requests by `path` (the exporter's default). Both are fixed by #22. | [Roadmap Ex 11](../ROADMAP.md#ex-11-dashboards-and-alerts) (open item) |
+| Fixed: #22 sums workers and labels routes `url_rule`. The alert filter `url_rule!~"\|/metrics\|/healthcheck"` also drops series with no `url_rule`, after old-image series diluted the error ratio in the DB-down fault. | [Evidence 06](../evidence/ex11/06-fault-api.md) |
 | One `/healthcheck` for liveness and readiness. It doesn't check the DB. | [B2](../ROADMAP.md#b2-kubernetes-hardening) (`/healthz` + `/readyz`) |
 | Plain-text logs, no request ID. | [B2](../ROADMAP.md#b2-kubernetes-hardening) |
 | No HPA, PDB, NetworkPolicy, Ingress or `readOnlyRootFilesystem`. | [B2](../ROADMAP.md#b2-kubernetes-hardening) |

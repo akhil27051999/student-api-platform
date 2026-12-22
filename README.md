@@ -167,7 +167,7 @@ make dashboards         # regenerate the dashboard JSON from scripts/dashboards.
 | `APIRequestRateHigh` | > 300 req/s for 5m (measured saturation ~570) |
 | `PodRestarted` | A Postgres, Vault or Argo CD container started < 10 min ago |
 
-The API alerts count user traffic only: `/metrics` and `/healthcheck` are excluded. The student-api chart's ServiceMonitor scrapes the API's `/metrics`. Until PR #22 (`fix/api-metrics-multiprocess`) merges, each scrape sees one gunicorn worker only and the route label is `path`, not `url_rule`, so the `/metrics|/healthcheck` exclusion has no effect on the running image. #22 sums the workers (`PROMETHEUS_MULTIPROC_DIR`) and switches the label to `url_rule`.
+The API alerts count user traffic only: `/metrics` and `/healthcheck` are excluded. The student-api chart's ServiceMonitor scrapes the API's `/metrics`. Each pod sums its gunicorn workers (`PROMETHEUS_MULTIPROC_DIR`, [gunicorn.conf.py](gunicorn.conf.py)) and labels routes `url_rule`; the filter also drops series with no `url_rule`. All three API alerts fired on real faults ([evidence 06](docs/evidence/ex11/06-fault-api.md)).
 
 **Slack.** Alertmanager posts one message per alert and component. Each message has the value, threshold, severity, start and resolve times, runbook and dashboard, and resolved alerts are posted too. The webhook URL goes Vault → ESO → Secret `alertmanager-slack`, mounted as a file. `make vault-setup` seeds a placeholder, so a fresh cluster starts Healthy. Until `make slack-webhook` runs, Slack rejects every message (`alertmanager_notifications_failed_total` rises).
 

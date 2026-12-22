@@ -60,3 +60,17 @@ Sessions in this period weren't journalled one by one. What happened is in the m
 **Stuck on**
 - Slack proof: needs a real webhook (`make slack-webhook`).
 - API fault evidence: needs #22 merged and deployed.
+
+## 2026-12-22: API faults (Ex 11)
+
+**Done**
+- #22 merged; image `sha-56b3fb2` run on the Ex 11 branch (same line as release PR #25).
+- DB down → `APIErrorRateHigh`; table lock → `APILatencyHigh` p99/p95/p90; load → `APIRequestRateHigh`. All fired, no API restarts ([evidence 06](evidence/ex11/06-fault-api.md)).
+
+**Learned**
+- `label!~"a|b"` matches series that don't have the label. Old-image series (no `url_rule`, counters resetting every scrape) turned a 93% error rate into 0.36% for 7 minutes. Fix: `url_rule!~"|a|b"`, with a promtool regression test.
+- A load test on a laptop measures the laptop: host load ~9 starved the VM and halved throughput; the Mac sleeping killed a run. `caffeinate` for long tests.
+- After a VM pause, kubelet probe timeouts restart Argo CD's repo server; `PodRestarted` caught it and apps showed `Unknown` until it came back.
+
+**Stuck on**
+- Slack proof: needs a real webhook (`make slack-webhook`).

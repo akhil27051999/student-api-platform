@@ -31,4 +31,5 @@ None yet. Latency rises as traffic nears ~570 req/s, and past that, requests que
 Regular load above 300 req/s means the capacity numbers in `helm/observability-config/values.yaml` need re-measuring at the new size. HPA arrives in B2.
 
 ## History
+- 2026-12-22: 8 clients, ~500–730 req/s → fired 08:22:18 at 580 req/s, all 200s. Two earlier runs failed to sustain 300 req/s because the Mac host was CPU-starved / slept ([evidence 06](../evidence/ex11/06-fault-api.md)).
 - See [evidence/ex11](../evidence/ex11/).

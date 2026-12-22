@@ -1,7 +1,7 @@
 {{- if .Values.metrics.serviceMonitor.enabled }}
 # Prometheus scrapes /metrics on every API pod (Ex 11: error rate, latency,
-# request count). Workers are summed per pod only once PR #22
-# (PROMETHEUS_MULTIPROC_DIR) merges; until then a scrape sees one worker.
+# request count). The pods sum their gunicorn workers' counters themselves
+# (PROMETHEUS_MULTIPROC_DIR, gunicorn.conf.py).
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:

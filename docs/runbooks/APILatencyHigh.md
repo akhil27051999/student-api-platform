@@ -35,4 +35,5 @@ In Grafana > Student API > "Latency percentiles", all lines are back under the a
 Slow with no lock, no CPU pressure and normal traffic: profile the slow route and open a postmortem.
 
 ## History
+- 2026-12-21: repeated 1.5 s `ACCESS EXCLUSIVE` locks on `students` → p99/p95/p90 fired 21:48:48 / 21:49:18 / 21:49:48, ~2.2–2.5 s, no 5xx ([evidence 06](../evidence/ex11/06-fault-api.md)).
 - See [evidence/ex11](../evidence/ex11/).

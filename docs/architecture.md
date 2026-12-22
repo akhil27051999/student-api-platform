@@ -88,7 +88,7 @@ How the pieces authenticate:
 
 ## Observability path
 - **Metrics:** Prometheus pulls every 30 s from:
-  - the API's `/metrics` (ServiceMonitor; workers summed and `url_rule` labels only after PR #22 merges);
+  - the API's `/metrics` (ServiceMonitor; gunicorn workers summed through `PROMETHEUS_MULTIPROC_DIR`);
   - kubelet and cAdvisor, node-exporter, kube-state-metrics, CoreDNS and the API server;
   - CNPG's exporter (PodMonitor);
   - the Blackbox probes.
