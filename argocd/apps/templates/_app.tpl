@@ -4,6 +4,7 @@ each wave to be Healthy (health check for Applications in helm/values/argocd.yam
   0 vault -> (manual: make vault-setup) -> 1 external-secrets, cnpg, prometheus-crds
   -> 2 student-api, postgres (its PodMonitor needs the CRDs from wave 1)
   -> 3 kube-prometheus-stack, loki, alloy, blackbox-exporter
+  -> 4 observability-config (Ex 11 alert rules + dashboards)
 */}}
 {{- define "apps.application" -}}
 apiVersion: argoproj.io/v1alpha1

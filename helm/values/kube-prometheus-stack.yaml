@@ -6,8 +6,9 @@
 crds:
   enabled: false
 
-# The dependent_services node is a 3 GiB container; Kubernetes sees the whole
-# 10 GiB VM, so limits (not the scheduler) keep these from starving Vault/ESO.
+# The dependent_services node advertises ~2.6 GiB allocatable (kubelet
+# system-reserved, ADR-0008), so requests keep the scheduler honest and limits
+# cap bursts that would starve Vault/ESO.
 prometheusOperator:
   nodeSelector: {type: dependent_services}
   admissionWebhooks:
@@ -42,8 +43,62 @@ prometheus:
           accessModes: [ReadWriteOnce]
           resources: {requests: {storage: 2Gi}}
 
+# The chart's ~150 default alert rules are off. With Alertmanager posting to
+# Slack every one of them would page, none has a runbook (docs/runbooks/README.md:
+# no runbook, no merge), and several can never be right on Minikube. The Ex 11
+# rules live in helm/observability-config (ADR-0009).
+defaultRules:
+  create: false
+
+# Ex 11: Alertmanager -> Slack. The webhook URL is a file from Secret
+# alertmanager-slack (Vault secret/observability/alertmanager via ESO, below),
+# never a value in Git. ADR-0009.
 alertmanager:
-  enabled: false          # Ex 11
+  enabled: true
+  alertmanagerSpec:
+    nodeSelector: {type: dependent_services}
+    retention: 120h
+    secrets: [alertmanager-slack]     # -> /etc/alertmanager/secrets/alertmanager-slack/
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {memory: 96Mi}
+  config:
+    global:
+      resolve_timeout: 5m
+    inhibit_rules: []       # the chart's rules key on its own default alerts
+    route:
+      receiver: slack
+      # One Slack message per alert and component/quantile (the 3 nodes share one
+      # VM, so NodeCPUHigh is one message listing them), not one per namespace.
+      group_by: [alertname, component, quantile]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      routes: []
+    receivers:
+      - name: slack
+        slack_configs:
+          - api_url_file: /etc/alertmanager/secrets/alertmanager-slack/webhook-url
+            send_resolved: true
+            color: '{{ template "slack.student.color" . }}'
+            # Push notifications and the Activity preview show this, not the body.
+            # The default is a dump of every common label (pod IPs, uids).
+            fallback: '{{ template "slack.student.title" . }}'
+            title: '{{ template "slack.student.title" . }}'
+            text: '{{ template "slack.student.text" . }}'
+    templates:
+      - /etc/alertmanager/config/*.tmpl
+  templateFiles:
+    slack.tmpl: |-
+      {{ define "slack.student.color" }}{{ if eq .Status "firing" }}{{ if eq .CommonLabels.severity "critical" }}danger{{ else }}warning{{ end }}{{ else }}good{{ end }}{{ end }}
+      {{ define "slack.student.title" }}[{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .CommonLabels.alertname }}{{ with .CommonLabels.component }} ({{ . }}){{ end }}{{ with .CommonLabels.quantile }} p{{ . }}{{ end }}{{ end }}
+      {{ define "slack.student.text" }}{{ range .Alerts }}*{{ .Annotations.summary }}*
+      {{ .Annotations.description }}
+      • *Severity:* `{{ .Labels.severity }}`   • *Started:* {{ .StartsAt.UTC.Format "2006-01-02 15:04:05" }} UTC{{ if eq .Status "resolved" }}   • *Resolved:* {{ .EndsAt.UTC.Format "2006-01-02 15:04:05" }} UTC{{ end }}
+      • *Threshold:* {{ .Annotations.threshold }}
+      • *Runbook:* {{ .Annotations.runbook_url }}
+      • *Dashboard:* {{ .Annotations.dashboard }}
+      {{ end }}{{ end }}
 
 # Minikube binds these control-plane metrics to 127.0.0.1 inside the node, so
 # Prometheus can't reach them and they'd sit DOWN forever. Not scraped
@@ -90,9 +145,13 @@ grafana:
     resources:
       requests: {cpu: 5m, memory: 96Mi}
       limits: {memory: 192Mi}
-    datasources:
-      alertmanager:
-        enabled: false    # Alertmanager is off until Ex 11; a dead data source otherwise
+    # Dashboards: ConfigMaps labelled grafana_dashboard=1 in this namespace,
+    # from helm/observability-config (Ex 11), into the folder named by their
+    # grafana_folder annotation.
+    dashboards:
+      folderAnnotation: grafana_folder
+      provider:
+        foldersFromFilesStructure: true
   additionalDataSources:
     - name: Loki
       uid: loki
@@ -136,3 +195,15 @@ extraManifests:
       target: {name: grafana-admin, creationPolicy: Owner}
       dataFrom:
         - extract: {key: observability/grafana}
+  # Slack incoming-webhook URL for Alertmanager. `make vault-setup` seeds a
+  # placeholder; `make slack-webhook` stores the real one (prompted, not echoed).
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: alertmanager-slack
+    spec:
+      refreshInterval: 1m
+      secretStoreRef: {kind: SecretStore, name: vault}
+      target: {name: alertmanager-slack, creationPolicy: Owner}
+      dataFrom:
+        - extract: {key: observability/alertmanager}

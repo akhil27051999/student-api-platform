@@ -12,7 +12,7 @@ HADOLINT   := hadolint/hadolint:v2.15.1
 .PHONY: help install test lint clean build db-start db-migrate run stop down logs ps docker-login push docker-logout \
         vm-up vm-provision vm-ssh vm-halt vm-destroy deploy prod-up prod-ps prod-logs prod-stop prod-down postman-prod \
         cluster-up cluster-status cluster-stop cluster-delete kubectl \
-        helm-verify helm-lint argocd-bootstrap vault-setup argocd-status argocd-ui grafana-ui prometheus-ui vault-unseal k8s-port-forward postman-k8s
+        helm-verify helm-lint argocd-bootstrap vault-setup argocd-status argocd-ui grafana-ui prometheus-ui alertmanager-ui slack-webhook rules-check dashboards vault-unseal k8s-port-forward postman-k8s
 
 help: ## List targets
 	@grep -E '^[a-z0-9.-]+:.*## ' Makefile | awk -F':.*## ' '{printf "%-14s %s\n", $$1, $$2}'
@@ -165,6 +165,20 @@ prometheus-ui: ## Prometheus on http://localhost:9090 (targets: /targets)
 argocd-ui: ## Argo CD UI on http://localhost:8443 (user admin; prints the initial password)
 	@$(K) -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo "  <- admin password"
 	$(K) -n argocd port-forward svc/argocd-server $(ARGOCD_LOCAL_PORT):80
+
+rules-check: ## promtool: check the Ex 11 alert rules and run their unit tests
+	scripts/check-rules.sh
+
+dashboards: ## Regenerate helm/observability-config/dashboards/*.json from scripts/dashboards.py
+	python3 scripts/dashboards.py
+
+slack-webhook: ## Store the Slack webhook for Alertmanager in Vault (prompted, not echoed)
+	@printf 'Slack incoming-webhook URL: '; stty -echo; IFS= read -r url; stty echo; echo; \
+	  printf '%s\n' "$$url" | scripts/vault.sh slack
+	$(K) -n observability annotate externalsecret alertmanager-slack force-sync=$$(date +%s) --overwrite >/dev/null
+
+alertmanager-ui: ## Alertmanager on http://localhost:9093
+	$(K) -n observability port-forward svc/kube-prometheus-stack-alertmanager 9093:9093
 
 vault-unseal: ## Unseal Vault after its pod restarts (keys in .vault/init.json)
 	scripts/vault.sh unseal

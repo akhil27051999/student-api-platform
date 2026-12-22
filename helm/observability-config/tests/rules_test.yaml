@@ -1,0 +1,260 @@
+# promtool unit tests for templates/rules.yaml (run: make rules-check).
+# Each alert: one case that must fire and one that must stay quiet.
+# Series values use promtool's expanding notation: 'a+bxN' = a, a+b, ... N steps.
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+
+tests:
+  # ---- NodeCPUHigh: n1 is 90% busy, n2 is 10% busy ----------------------
+  - interval: 1m
+    input_series:
+      - series: 'node_cpu_seconds_total{mode="idle",instance="n1",cpu="0"}'
+        values: '0+6x40'          # 6 s idle per minute = 10% idle
+      - series: 'node_cpu_seconds_total{mode="idle",instance="n2",cpu="0"}'
+        values: '0+54x40'         # 90% idle
+    alert_rule_test:
+      - eval_time: 10m            # above 80% but not yet for 10m
+        alertname: NodeCPUHigh
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: NodeCPUHigh
+        exp_alerts:
+          - exp_labels: {alertname: NodeCPUHigh, severity: warning, component: node, instance: n1}
+            exp_annotations:
+              summary: "CPU on n1 is 90%"
+              description: "Above 80% for 10m. All nodes share the Colima VM's CPUs, so every workload slows down."
+              threshold: "> 80% for 10m"
+              runbook_url: "https://github.com/akhil27051999/student-api-platform/blob/main/docs/runbooks/NodeCPUHigh.md"
+              dashboard: "Grafana > Student API Platform > Nodes"
+
+  # ---- NodeDiskUsageHigh: n1 85% full, n2 50% ----------------------------
+  - interval: 1m
+    input_series:
+      - series: 'node_filesystem_size_bytes{mountpoint="/var",fstype="ext4",instance="n1"}'
+        values: '100x20'
+      - series: 'node_filesystem_avail_bytes{mountpoint="/var",fstype="ext4",instance="n1"}'
+        values: '15x20'
+      - series: 'node_filesystem_size_bytes{mountpoint="/var",fstype="ext4",instance="n2"}'
+        values: '100x20'
+      - series: 'node_filesystem_avail_bytes{mountpoint="/var",fstype="ext4",instance="n2"}'
+        values: '50x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: NodeDiskUsageHigh
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: NodeDiskUsageHigh
+        exp_alerts:
+          - exp_labels: {alertname: NodeDiskUsageHigh, severity: warning, component: node, instance: n1, mountpoint: /var, fstype: ext4}
+            exp_annotations:
+              summary: "Disk /var on n1 is 85% full"
+              description: "Above 80%. At 85% the kubelet deletes images, at 90% it evicts pods."
+              threshold: "> 80% for 5m"
+              runbook_url: "https://github.com/akhil27051999/student-api-platform/blob/main/docs/runbooks/NodeDiskUsageHigh.md"
+              dashboard: "Grafana > Student API Platform > Nodes"
+
+  # ---- APIErrorRateHigh: 2 of 12 requests/min fail (17%) ------------------
+  # /metrics scrapes are many and all 200: excluded, or they'd dilute the ratio.
+  - interval: 1m
+    input_series:
+      - series: 'flask_http_request_duration_seconds_count{job="student-api",url_rule="/api/v1/students",status="200"}'
+        values: '0+10x30'
+      - series: 'flask_http_request_duration_seconds_count{job="student-api",url_rule="/api/v1/students",status="500"}'
+        values: '0+2x30'
+      - series: 'flask_http_request_duration_seconds_count{job="student-api",url_rule="/metrics",status="200"}'
+        values: '0+1000x30'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: APIErrorRateHigh
+        exp_alerts:
+          - exp_labels: {alertname: APIErrorRateHigh, severity: critical, component: student-api}
+            exp_annotations:
+              summary: "16.7% of API requests failed (5xx) in the last 10 minutes"
+              description: "Users are getting server errors. Check the API error logs dashboard for the exception."
+              threshold: "> 5% 5xx over 10m, with at least 20 requests"
+              runbook_url: "https://github.com/akhil27051999/student-api-platform/blob/main/docs/runbooks/APIErrorRateHigh.md"
+              dashboard: "Grafana > Student API Platform > Student API, API error logs"
+
+  # ---- APIErrorRateHigh with stale unlabelled series ----------------------
+  # Regression (2026-12-21 DB-down fault): old pods' series have no url_rule
+  # label and huge bogus increases. They must not dilute the ratio.
+  - interval: 1m
+    input_series:
+      - series: 'flask_http_request_duration_seconds_count{job="student-api",url_rule="/api/v1/students",status="500"}'
+        values: '0+2x30'
+      - series: 'flask_http_request_duration_seconds_count{job="student-api",path="/healthcheck",status="200"}'
+        values: '0+7000x30'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: APIErrorRateHigh
+        exp_alerts:
+          - exp_labels: {alertname: APIErrorRateHigh, severity: critical, component: student-api}
+            exp_annotations:
+              summary: "100.0% of API requests failed (5xx) in the last 10 minutes"
+              description: "Users are getting server errors. Check the API error logs dashboard for the exception."
+              threshold: "> 5% 5xx over 10m, with at least 20 requests"
+              runbook_url: "https://github.com/akhil27051999/student-api-platform/blob/main/docs/runbooks/APIErrorRateHigh.md"
+              dashboard: "Grafana > Student API Platform > Student API, API error logs"
+
+  # ---- APIErrorRateHigh quiet: 33% fail, but only 15 requests in 10m --------
+  - interval: 1m
+    input_series:
+      - series: 'flask_http_request_duration_seconds_count{job="student-api",url_rule="/api/v1/students",status="200"}'
+        values: '0+1x30'
+      - series: 'flask_http_request_duration_seconds_count{job="student-api",url_rule="/api/v1/students",status="500"}'
+        values: '0+0.5x30'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: APIErrorRateHigh
+        exp_alerts: []
+
+  # ---- APILatencyHigh: per minute 100 requests, 80 <=0.1s, 90 <=0.25s, ----
+  # 95 <=0.5s, 100 <=1s. p90 = 0.25s, p95 = 0.5s, p99 = 0.9s: all three fire.
+  - interval: 1m
+    input_series:
+      - series: 'flask_http_request_duration_seconds_bucket{job="student-api",url_rule="/api/v1/students",le="0.1"}'
+        values: '0+80x30'
+      - series: 'flask_http_request_duration_seconds_bucket{job="student-api",url_rule="/api/v1/students",le="0.25"}'
+        values: '0+90x30'
+      - series: 'flask_http_request_duration_seconds_bucket{job="student-api",url_rule="/api/v1/students",le="0.5"}'
+        values: '0+95x30'
+      - series: 'flask_http_request_duration_seconds_bucket{job="student-api",url_rule="/api/v1/students",le="1"}'
+        values: '0+100x30'
+      - series: 'flask_http_request_duration_seconds_bucket{job="student-api",url_rule="/api/v1/students",le="+Inf"}'
+        values: '0+100x30'
+      - series: 'flask_http_request_duration_seconds_count{job="student-api",url_rule="/api/v1/students",status="200"}'
+        values: '0+100x30'
+    alert_rule_test:
+      - eval_time: 4m             # pending: for 5m
+        alertname: APILatencyHigh
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: APILatencyHigh
+        exp_alerts:
+          - exp_labels: {alertname: APILatencyHigh, severity: warning, component: student-api, quantile: "0.9"}
+            exp_annotations:
+              summary: "API p90 latency is 250ms"
+              description: "Above 0.1s for 5m. Load alone never pushed it this high (p99 111 ms at saturation): look for a DB lock or CPU starvation."
+              threshold: "p90 > 0.1s for 5m"
+              runbook_url: "https://github.com/akhil27051999/student-api-platform/blob/main/docs/runbooks/APILatencyHigh.md"
+              dashboard: "Grafana > Student API Platform > Student API"
+          - exp_labels: {alertname: APILatencyHigh, severity: warning, component: student-api, quantile: "0.95"}
+            exp_annotations:
+              summary: "API p95 latency is 500ms"
+              description: "Above 0.25s for 5m. Load alone never pushed it this high (p99 111 ms at saturation): look for a DB lock or CPU starvation."
+              threshold: "p95 > 0.25s for 5m"
+              runbook_url: "https://github.com/akhil27051999/student-api-platform/blob/main/docs/runbooks/APILatencyHigh.md"
+              dashboard: "Grafana > Student API Platform > Student API"
+          - exp_labels: {alertname: APILatencyHigh, severity: warning, component: student-api, quantile: "0.99"}
+            exp_annotations:
+              summary: "API p99 latency is 900ms"
+              description: "Above 0.5s for 5m. Load alone never pushed it this high (p99 111 ms at saturation): look for a DB lock or CPU starvation."
+              threshold: "p99 > 0.5s for 5m"
+              runbook_url: "https://github.com/akhil27051999/student-api-platform/blob/main/docs/runbooks/APILatencyHigh.md"
+              dashboard: "Grafana > Student API Platform > Student API"
+
+  # ---- APILatencyHigh quiet: every request <=0.1s; slow /metrics excluded ---
+  - interval: 1m
+    input_series:
+      - series: 'flask_http_request_duration_seconds_bucket{job="student-api",url_rule="/api/v1/students",le="0.1"}'
+        values: '0+100x30'
+      - series: 'flask_http_request_duration_seconds_bucket{job="student-api",url_rule="/api/v1/students",le="+Inf"}'
+        values: '0+100x30'
+      - series: 'flask_http_request_duration_seconds_count{job="student-api",url_rule="/api/v1/students",status="200"}'
+        values: '0+100x30'
+      - series: 'flask_http_request_duration_seconds_bucket{job="student-api",url_rule="/metrics",le="0.1"}'
+        values: '0x30'
+      - series: 'flask_http_request_duration_seconds_bucket{job="student-api",url_rule="/metrics",le="+Inf"}'
+        values: '0+100x30'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: APILatencyHigh
+        exp_alerts: []
+
+  # ---- APIRequestRateHigh: 20000/min = 333 req/s; /metrics excluded --------
+  - interval: 1m
+    input_series:
+      - series: 'flask_http_request_duration_seconds_count{job="student-api",url_rule="/api/v1/students",status="200"}'
+        values: '0+20000x20'
+      - series: 'flask_http_request_duration_seconds_count{job="student-api",url_rule="/healthcheck",status="200"}'
+        values: '0+90000x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: APIRequestRateHigh
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: APIRequestRateHigh
+        exp_alerts:
+          - exp_labels: {alertname: APIRequestRateHigh, severity: warning, component: student-api}
+            exp_annotations:
+              summary: "API is serving 333 requests/s"
+              description: "Above 300 req/s for 5m; measured saturation is ~570 req/s. Latency rises next."
+              threshold: "> 300 req/s for 5m"
+              runbook_url: "https://github.com/akhil27051999/student-api-platform/blob/main/docs/runbooks/APIRequestRateHigh.md"
+              dashboard: "Grafana > Student API Platform > Student API"
+
+  # ---- PodRestarted: vault-0 started at t=20m, kubelets up since t=0 -------
+  - interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="kubelet",metrics_path="/metrics",node="n1"}'
+        values: '0x60'
+      - series: 'kube_pod_container_state_started{namespace="vault",pod="vault-0",container="vault"}'
+        values: '1200x60'
+      - series: 'kube_pod_container_state_started{namespace="student-api",pod="postgres-cluster-1",container="postgres"}'
+        values: '60x60'           # started long ago: quiet
+      - series: 'kube_pod_container_state_started{namespace="student-api",pod="student-api-abc",container="api"}'
+        values: '1200x60'         # the API is not in scope of this alert
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: PodRestarted
+        exp_alerts:
+          - exp_labels: {alertname: PodRestarted, severity: critical, component: vault, namespace: vault, pod: vault-0, container: vault}
+            exp_annotations:
+              summary: "vault: vault-0/vault restarted 5m 0s ago"
+              description: "Vault comes back SEALED: run make vault-unseal, or ESO cannot refresh secrets."
+              threshold: "container started within the last 10m (not in the first 900s after a kubelet start)"
+              runbook_url: "https://github.com/akhil27051999/student-api-platform/blob/main/docs/runbooks/PodRestarted.md"
+              dashboard: "Grafana > Student API Platform > Kubernetes"
+      - eval_time: 35m            # 15 minutes after the restart: over
+        alertname: PodRestarted
+        exp_alerts: []
+
+  # ---- PodRestarted: postgres and argocd each get their own description ----
+  - interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="kubelet",metrics_path="/metrics",node="n1"}'
+        values: '0x60'
+      - series: 'kube_pod_container_state_started{namespace="student-api",pod="postgres-cluster-1",container="postgres"}'
+        values: '1200x60'
+      - series: 'kube_pod_container_state_started{namespace="argocd",pod="argocd-application-controller-0",container="application-controller"}'
+        values: '1200x60'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: PodRestarted
+        exp_alerts:
+          - exp_labels: {alertname: PodRestarted, severity: critical, component: postgres, namespace: student-api, pod: postgres-cluster-1, container: postgres}
+            exp_annotations:
+              summary: "postgres: postgres-cluster-1/postgres restarted 5m 0s ago"
+              description: "API requests fail until Postgres is back; CloudNativePG recreates the pod."
+              threshold: "container started within the last 10m (not in the first 900s after a kubelet start)"
+              runbook_url: "https://github.com/akhil27051999/student-api-platform/blob/main/docs/runbooks/PodRestarted.md"
+              dashboard: "Grafana > Student API Platform > Kubernetes"
+          - exp_labels: {alertname: PodRestarted, severity: warning, component: argocd, namespace: argocd, pod: argocd-application-controller-0, container: application-controller}
+            exp_annotations:
+              summary: "argocd: argocd-application-controller-0/application-controller restarted 5m 0s ago"
+              description: "Argo CD deploys and self-heal pause until the controller is back."
+              threshold: "container started within the last 10m (not in the first 900s after a kubelet start)"
+              runbook_url: "https://github.com/akhil27051999/student-api-platform/blob/main/docs/runbooks/PodRestarted.md"
+              dashboard: "Grafana > Student API Platform > Kubernetes"
+
+  # ---- PodRestarted quiet: everything restarted because a kubelet did ------
+  - interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="kubelet",metrics_path="/metrics",node="n1"}'
+        values: '1100x60'
+      - series: 'kube_pod_container_state_started{namespace="vault",pod="vault-0",container="vault"}'
+        values: '1200x60'
+    alert_rule_test:
+      - eval_time: 25m            # kubelet up 400 s < 900 s
+        alertname: PodRestarted
+        exp_alerts: []

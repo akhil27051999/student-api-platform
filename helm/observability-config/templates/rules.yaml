@@ -1,0 +1,127 @@
+{{- /*
+Ex 11 alert rules. Thresholds and their reasons: values.yaml. Every alert has
+a runbook in docs/runbooks/<alertname>.md (runbook_url) and Alertmanager posts
+it to Slack (helm/values/kube-prometheus-stack.yaml, ADR-0009).
+Check with: make rules-check
+*/ -}}
+{{- $t := .Values.thresholds -}}
+{{- $rb := .Values.runbookBase -}}
+{{- $ex := $t.api.excludeRoutes -}}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: student-api-platform
+spec:
+  groups:
+    - name: node
+      rules:
+        - alert: NodeCPUHigh
+          expr: |
+            (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))) * 100 > {{ $t.node.cpuPercent }}
+          for: {{ $t.node.cpuFor }}
+          labels:
+            severity: warning
+            component: node
+          annotations:
+            summary: "CPU on {{`{{ $labels.instance }}`}} is {{`{{ $value | printf \"%.0f\" }}`}}%"
+            description: "Above {{ $t.node.cpuPercent }}% for {{ $t.node.cpuFor }}. All nodes share the Colima VM's CPUs, so every workload slows down."
+            threshold: "> {{ $t.node.cpuPercent }}% for {{ $t.node.cpuFor }}"
+            runbook_url: {{ $rb }}/NodeCPUHigh.md
+            dashboard: "Grafana > Student API Platform > Nodes"
+        - alert: NodeDiskUsageHigh
+          expr: |
+            (1 - node_filesystem_avail_bytes{mountpoint="/var",fstype="ext4"}
+               / node_filesystem_size_bytes{mountpoint="/var",fstype="ext4"}) * 100 > {{ $t.node.diskPercent }}
+          for: {{ $t.node.diskFor }}
+          labels:
+            severity: warning
+            component: node
+          annotations:
+            summary: "Disk /var on {{`{{ $labels.instance }}`}} is {{`{{ $value | printf \"%.0f\" }}`}}% full"
+            description: "Above {{ $t.node.diskPercent }}%. At 85% the kubelet deletes images, at 90% it evicts pods."
+            threshold: "> {{ $t.node.diskPercent }}% for {{ $t.node.diskFor }}"
+            runbook_url: {{ $rb }}/NodeDiskUsageHigh.md
+            dashboard: "Grafana > Student API Platform > Nodes"
+
+    - name: student-api
+      rules:
+        - alert: APIErrorRateHigh
+          expr: |
+            (
+              sum(increase(flask_http_request_duration_seconds_count{job="student-api",url_rule!~"{{ $ex }}",status=~"5.."}[10m]))
+              / sum(increase(flask_http_request_duration_seconds_count{job="student-api",url_rule!~"{{ $ex }}"}[10m]))
+            ) * 100 > {{ $t.api.errorRatePercent }}
+            and on ()
+            sum(increase(flask_http_request_duration_seconds_count{job="student-api",url_rule!~"{{ $ex }}"}[10m])) >= {{ $t.api.errorMinRequests }}
+          for: 1m
+          labels:
+            severity: critical
+            component: student-api
+          annotations:
+            summary: "{{`{{ $value | printf \"%.1f\" }}`}}% of API requests failed (5xx) in the last 10 minutes"
+            description: "Users are getting server errors. Check the API error logs dashboard for the exception."
+            threshold: "> {{ $t.api.errorRatePercent }}% 5xx over 10m, with at least {{ $t.api.errorMinRequests }} requests"
+            runbook_url: {{ $rb }}/APIErrorRateHigh.md
+            dashboard: "Grafana > Student API Platform > Student API, API error logs"
+{{- range $t.api.latency }}
+        - alert: APILatencyHigh
+          expr: |
+            histogram_quantile({{ .quantile }},
+              sum by (le) (rate(flask_http_request_duration_seconds_bucket{job="student-api",url_rule!~"{{ $ex }}"}[5m]))
+            ) > {{ .seconds }}
+            and on ()
+            sum(rate(flask_http_request_duration_seconds_count{job="student-api",url_rule!~"{{ $ex }}"}[5m])) > {{ $t.api.latencyMinRps }}
+          for: {{ $t.api.latencyFor }}
+          labels:
+            severity: warning
+            component: student-api
+            quantile: "{{ .quantile }}"
+          annotations:
+            summary: "API p{{ mulf (float64 .quantile) 100 }} latency is {{`{{ $value | humanizeDuration }}`}}"
+            description: "Above {{ .seconds }}s for {{ $t.api.latencyFor }}. Load alone never pushed it this high (p99 111 ms at saturation): look for a DB lock or CPU starvation."
+            threshold: "p{{ mulf (float64 .quantile) 100 }} > {{ .seconds }}s for {{ $t.api.latencyFor }}"
+            runbook_url: {{ $rb }}/APILatencyHigh.md
+            dashboard: "Grafana > Student API Platform > Student API"
+{{- end }}
+        - alert: APIRequestRateHigh
+          expr: |
+            sum(rate(flask_http_request_duration_seconds_count{job="student-api",url_rule!~"{{ $ex }}"}[5m])) > {{ $t.api.requestRate }}
+          for: {{ $t.api.requestRateFor }}
+          labels:
+            severity: warning
+            component: student-api
+          annotations:
+            summary: "API is serving {{`{{ $value | printf \"%.0f\" }}`}} requests/s"
+            description: "Above {{ $t.api.requestRate }} req/s for {{ $t.api.requestRateFor }}; measured saturation is ~570 req/s. Latency rises next."
+            threshold: "> {{ $t.api.requestRate }} req/s for {{ $t.api.requestRateFor }}"
+            runbook_url: {{ $rb }}/APIRequestRateHigh.md
+            dashboard: "Grafana > Student API Platform > Student API"
+
+    - name: platform-restarts
+      rules:
+        # A container started within the window = restarted in place or pod
+        # recreated. Suppressed for 15 minutes after a kubelet starts.
+        - alert: PodRestarted
+          expr: |
+            (
+                label_replace(label_replace(
+                  time() - kube_pod_container_state_started{namespace="student-api",pod=~"postgres-cluster-[0-9]+",container="postgres"} < {{ $t.restarts.window | trimSuffix "m" | atoi | mul 60 }},
+                  "component", "postgres", "", ""), "severity", "critical", "", "")
+              or
+                label_replace(label_replace(
+                  time() - kube_pod_container_state_started{namespace="vault",pod=~"vault-[0-9]+",container="vault"} < {{ $t.restarts.window | trimSuffix "m" | atoi | mul 60 }},
+                  "component", "vault", "", ""), "severity", "critical", "", "")
+              or
+                label_replace(label_replace(
+                  time() - kube_pod_container_state_started{namespace="argocd"} < {{ $t.restarts.window | trimSuffix "m" | atoi | mul 60 }},
+                  "component", "argocd", "", ""), "severity", "warning", "", "")
+            )
+            unless on ()
+            (min(time() - process_start_time_seconds{job="kubelet",metrics_path="/metrics"}) < {{ $t.restarts.ignoreAfterKubeletStart }})
+          annotations:
+            summary: "{{`{{ $labels.component }}`}}: {{`{{ $labels.pod }}`}}/{{`{{ $labels.container }}`}} restarted {{`{{ $value | humanizeDuration }}`}} ago"
+            # One sentence for the component that restarted (it is the first line of the Slack message).
+            description: '{{`{{ if eq $labels.component "postgres" }}API requests fail until Postgres is back; CloudNativePG recreates the pod.{{ else if eq $labels.component "vault" }}Vault comes back SEALED: run make vault-unseal, or ESO cannot refresh secrets.{{ else }}Argo CD deploys and self-heal pause until the controller is back.{{ end }}`}}'
+            threshold: "container started within the last {{ $t.restarts.window }} (not in the first {{ $t.restarts.ignoreAfterKubeletStart }}s after a kubelet start)"
+            runbook_url: {{ $rb }}/PodRestarted.md
+            dashboard: "Grafana > Student API Platform > Kubernetes"
