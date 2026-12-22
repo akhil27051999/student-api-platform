@@ -138,11 +138,11 @@ Status key: ⬜ not started · 🟨 in progress · ✅ done (proof linked)
   - p90/p95/p99 latency above thresholds (`APILatencyHigh`, one rule per quantile)
   - Request count above a threshold (`APIRequestRateHigh`)
   - DB, Vault and ArgoCD restarts (`PodRestarted`; Vault fault-injected)
-- 🟨 Alerts post a descriptive message to Slack. Thresholds are written down with the reason for each one. → thresholds: [runbooks table](runbooks/README.md), [ADR-0009](adr/0009-alerting-rules-dashboards-slack.md); Alertmanager sends to Slack with the webhook from Vault. **Open:** real webhook (`make slack-webhook`) and the Slack screenshot.
+- ✅ Alerts post a descriptive message to Slack. Thresholds are written down with the reason for each one. → thresholds: [runbooks table](runbooks/README.md), [ADR-0009](adr/0009-alerting-rules-dashboards-slack.md); Alertmanager sends to Slack with the webhook from Vault; a real Postgres fault posted FIRING and RESOLVED to `#alerts`, and the first message's defects (label-dump preview, shared description) were fixed ([evidence 07](evidence/ex11/07-slack.md)).
 - ✅ Dashboards and alert rules stored in Git.
 - ✅ API alerts fault-injected on the cluster: DB down, table lock, load ([evidence](evidence/ex11/06-fault-api.md)). Found that series without `url_rule` diluted the error ratio; fixed with a regression test.
 
-**Proof:** a Slack message from a real fired alert (inject the fault, capture the timestamps). → [evidence/ex11/](evidence/ex11/) (rule tests, capacity, dashboards, Vault and CPU faults done; API faults and the Slack message open)
+**Proof:** a Slack message from a real fired alert (inject the fault, capture the timestamps). → [evidence/ex11/](evidence/ex11/) (rule tests, capacity, dashboards, Vault, CPU and API faults, and the Slack message: all done)
 
 **Part A complete → tag `one2n-complete`.**
 

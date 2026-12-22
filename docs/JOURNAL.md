@@ -74,3 +74,18 @@ Sessions in this period weren't journalled one by one. What happened is in the m
 
 **Stuck on**
 - Slack proof: needs a real webhook (`make slack-webhook`).
+
+## 2026-12-22/23: Slack proof (Ex 11 done)
+
+**Done**
+- Real webhook in Vault (v2) through a new `student-api-alerts` app; Postgres pod deleted twice → `PodRestarted` FIRING and RESOLVED in `#alerts`, 4 sends, 0 failures ([evidence 07](evidence/ex11/07-slack.md)).
+- The first real message showed a label-dump preview (Alertmanager's default `fallback`) and one description for three components. Fixed in `df2659b`, with a promtool test per component.
+
+**Learned**
+- A hidden prompt hides a bad paste too: three "stored" runs had all been rejected by the URL check, and Vault stayed at v1. Check Vault's `current_version`, not the terminal.
+- Copying the command out of chat overwrites the URL you'd copied. Read the clipboard after a pause instead.
+- Same alert again about a minute after its RESOLVED: the FIRING waited for the old group's 5 m `group_interval`, not the 30 s `group_wait`.
+- Rendering the real message in Slack found two defects that promtool can't see. Look at the real output.
+
+**Stuck on**
+- Nothing for Ex 11. Rotate the webhook (its URL was echoed in a terminal during setup).

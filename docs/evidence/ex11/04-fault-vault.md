@@ -70,4 +70,4 @@ $ make kubectl ARGS="-n observability logs alertmanager-kube-prometheus-stack-al
 level=ERROR msg="Notify failed" receiver=slack integration=slack[0] aggrGroup="{}:{alertname=\"PodRestarted\", component=\"vault\"}" reason=clientError
   err="slack/slack[0]: notify retry canceled due to unrecoverable error after 1 attempts: channel \"\": received an error response from Slack: <!doctype html>..."
 ```
-The error comes back from Slack itself. A message-template error would fail inside Alertmanager, before any request was sent. The webhook is still the placeholder seeded by `make vault-setup`. The Slack-message proof (evidence 07) needs `make slack-webhook` first: see the [evidence index](../README.md#ex-11-dashboards-and-alerts).
+The error comes back from Slack itself. A message-template error would fail inside Alertmanager, before any request was sent. The webhook is still the placeholder seeded by `make vault-setup`. With the real webhook stored, a later fault was delivered to Slack, both FIRING and RESOLVED: [evidence 07](07-slack.md).

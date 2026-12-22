@@ -169,7 +169,7 @@ make dashboards         # regenerate the dashboard JSON from scripts/dashboards.
 
 The API alerts count user traffic only: `/metrics` and `/healthcheck` are excluded. The student-api chart's ServiceMonitor scrapes the API's `/metrics`. Each pod sums its gunicorn workers (`PROMETHEUS_MULTIPROC_DIR`, [gunicorn.conf.py](gunicorn.conf.py)) and labels routes `url_rule`; the filter also drops series with no `url_rule`. All three API alerts fired on real faults ([evidence 06](docs/evidence/ex11/06-fault-api.md)).
 
-**Slack.** Alertmanager posts one message per alert and component. Each message has the value, threshold, severity, start and resolve times, runbook and dashboard, and resolved alerts are posted too. The webhook URL goes Vault → ESO → Secret `alertmanager-slack`, mounted as a file. `make vault-setup` seeds a placeholder, so a fresh cluster starts Healthy. Until `make slack-webhook` runs, Slack rejects every message (`alertmanager_notifications_failed_total` rises).
+**Slack.** Alertmanager posts one message per alert and component. Each message has the value, threshold, severity, start and resolve times, runbook and dashboard, and resolved alerts are posted too. The webhook URL goes Vault → ESO → Secret `alertmanager-slack`, mounted as a file. `make vault-setup` seeds a placeholder, so a fresh cluster starts Healthy. Until `make slack-webhook` runs, Slack rejects every message (`alertmanager_notifications_failed_total` rises). A real fault, delivered to Slack: [evidence 07](docs/evidence/ex11/07-slack.md).
 
 The chart's ~150 default alert rules are **off**: none has a runbook here, and several can't be right on Minikube.
 
